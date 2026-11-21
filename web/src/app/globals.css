@@ -1,0 +1,62 @@
+@import "tailwindcss";
+
+:root {
+  --forest: #0e1913;
+  --forest-2: #13211a;
+  --rule: #24342b;
+  --rule-strong: #34483c;
+  --cream: #e9e6da;
+  --cream-hi: #f6f3e9;
+  --sage: #b0bdb5;
+  --moss: #93a49a;
+  --copper: #de9e76;
+  --rust: #b8573a;
+}
+
+@theme inline {
+  --color-forest: var(--forest);
+  --color-forest-2: var(--forest-2);
+  --color-rule: var(--rule);
+  --color-rule-strong: var(--rule-strong);
+  --color-cream: var(--cream);
+  --color-cream-hi: var(--cream-hi);
+  --color-sage: var(--sage);
+  --color-moss: var(--moss);
+  --color-copper: var(--copper);
+  --color-rust: var(--rust);
+  --font-sans: var(--font-sans);
+  --font-mono: var(--font-mono);
+  --font-serif: var(--font-serif);
+}
+
+html { scroll-behavior: smooth; }
+body {
+  background: var(--forest);
+  color: var(--cream);
+  font-family: var(--font-sans), system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+::selection { background: var(--copper); color: var(--forest); }
+
+.link-u {
+  text-decoration: underline;
+  text-underline-offset: 6px;
+  text-decoration-thickness: 1.5px;
+  text-decoration-color: var(--copper);
+  transition: text-underline-offset .2s;
+}
+.link-u:hover { text-underline-offset: 3px; }
+
+@keyframes draw { to { stroke-dashoffset: 0; } }
+.draw { stroke-dasharray: 1600; stroke-dashoffset: 1600; animation: draw 2.4s ease-out forwards; }
+
+@keyframes blinkdot { 0%, 92%, 100% { opacity: 1; } 95% { opacity: 0.1; } }
+.blinkdot { animation: blinkdot 3.2s infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .draw { animation: none; stroke-dashoffset: 0; }
+  .blinkdot { animation: none; }
+}
+
+/* stop decorative overflow (moving dot, footer art) from creating a sideways scroll; clip keeps sticky working */
+html, body { overflow-x: clip; }
