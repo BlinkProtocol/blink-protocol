@@ -1,0 +1,76 @@
+"use client";
+
+import { useState } from "react";
+import { CONTRACTS, EXPLORERS, NETWORKS, type Net } from "@/lib/contracts";
+
+const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
+
+export function ContractsList() {
+  const [net, setNet] = useState<Net>("testnet");
+  const [copied, setCopied] = useState<string | null>(null);
+
+  const copy = async (a: string) => {
+    try {
+      await navigator.clipboard.writeText(a);
+      setCopied(a);
+      setTimeout(() => setCopied(null), 1400);
+    } catch {}
+  };
+
+  return (
+    <div className="mt-12">
+      <div role="tablist" aria-label="Network" className="inline-flex border border-rule text-sm">
+        {(["testnet", "mainnet"] as Net[]).map((n) => (
+          <button
+            key={n}
+            role="tab"
+            aria-selected={net === n}
+            onClick={() => setNet(n)}
+            className={`px-5 py-2 font-medium capitalize transition-colors ${net === n ? "bg-cream text-forest" : "text-cream hover:bg-forest-2"}`}
+          >
+            {n}
+          </button>
+        ))}
+      </div>
+
+      <div className="mt-8 grid gap-x-14 lg:grid-cols-2">
+        {(["rh", "base"] as const).map((chain) => (
+          <div key={chain} className="min-w-0">
+            <div className="flex items-baseline justify-between border-b border-rule pb-3">
+              <h3 className="font-serif text-2xl text-cream-hi">{chain === "rh" ? "Source" : "Destination"}</h3>
+              <span className="text-xs text-moss">{NETWORKS[net][chain]}</span>
+            </div>
+            <ul>
+              {CONTRACTS.filter((c) => c.chain === chain).map((c) => {
+                const a = c.address[net];
+                return (
+                  <li key={c.name} className="grid grid-cols-[1fr_auto] items-start gap-4 border-b border-rule py-4">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2 text-cream-hi">
+                        {c.name}
+                        {c.perTicker && <span className="border border-rule px-1.5 py-0.5 text-[10px] uppercase tracking-wider text-moss">per ticker</span>}
+                      </div>
+                      <p className="mt-1 text-sm text-sage">{c.role}</p>
+                    </div>
+                    {a ? (
+                      <div className="flex items-center gap-3 font-mono text-sm">
+                        <a href={`${EXPLORERS[chain][net]}/address/${a}`} target="_blank" rel="noreferrer" className="link-u text-cream-hi" title={a}>
+                          {short(a)} ↗
+                        </a>
+                        <button onClick={() => copy(a)} className="text-xs text-moss hover:text-copper" aria-label={`Copy ${c.name} address`}>
+                          {copied === a ? "copied" : "copy"}
+                        </button>
+                      </div>
+                    ) : (
+                      <span className="text-sm text-moss">Not deployed</span>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}

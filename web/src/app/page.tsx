@@ -6,6 +6,7 @@ import { ChainGrid } from "@/components/chain-grid";
 import { ReservesTable } from "@/components/reserves-table";
 import { JourneyChart } from "@/components/journey";
 import { Story } from "@/components/story";
+import { ContractsList } from "@/components/contracts-list";
 
 const NAV = [
   { l: "How it works", h: "#how" },
@@ -217,6 +218,20 @@ function Faq() {
   );
 }
 
+function Contracts() {
+  return (
+    <section id="contracts" className="scroll-mt-16 border-b border-rule">
+      <div className="mx-auto max-w-[1440px] px-6 py-24 lg:px-20">
+        <div className="flex flex-wrap items-end justify-between gap-6">
+          <h2 className="font-serif text-4xl font-medium tracking-tight text-cream-hi sm:text-5xl"><Words text="Contracts" /></h2>
+          <p className="max-w-sm text-sage">Two on Robinhood Chain, five on each destination chain. Receipt, vault and credit market repeat for every ticker. Mainnet waits for audits and legal review.</p>
+        </div>
+        <ContractsList />
+      </div>
+    </section>
+  );
+}
+
 function Footer() {
   const cols = [
     { h: "Product", l: ["Launch app", "Portfolio", "Borrow", "Reserves"] },
@@ -237,7 +252,7 @@ function Footer() {
           {cols.map((c) => (
             <div key={c.h}>
               <div className="text-xs text-moss">{c.h}</div>
-              <ul className="mt-4 space-y-2.5 text-sm text-cream">{c.l.map((x) => <li key={x}><a href="#" className="hover:text-copper">{x}</a></li>)}</ul>
+              <ul className="mt-4 space-y-2.5 text-sm text-cream">{c.l.map((x) => <li key={x}><a href={x === "Contracts" ? "#contracts" : "#"} className="hover:text-copper">{x}</a></li>)}</ul>
             </div>
           ))}
         </div>
@@ -265,6 +280,7 @@ export default function Home() {
         <Section><IsNot /></Section>
         <Section><Launch /></Section>
         <Section><Faq /></Section>
+        <Section><Contracts /></Section>
       </main>
       <Section><Footer /></Section>
     </>
