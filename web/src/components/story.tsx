@@ -149,7 +149,6 @@ export function Story() {
             </div></Tilt>
           </div>
 
-          <div className="pb-6 text-xs text-moss">Keep scrolling, or click a step. Move your cursor over the illustration.</div>
         </div>
       </div>
     </section>

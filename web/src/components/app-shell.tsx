@@ -21,8 +21,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <Link href="/" className="flex items-center gap-2.5 text-cream" aria-label="Blink home">
             <svg width="20" height="20" viewBox="0 0 22 22" aria-hidden><path d="M11 1 L21 11 L11 21 L1 11 Z" fill="none" stroke="currentColor" strokeWidth="1.4" /><path d="M11 6 L16 11 L11 16 L6 11 Z" fill="var(--copper)" /></svg>
             <span className="text-[14px] font-medium tracking-[0.2em]">BLINK</span>
-            <span className="ml-2 rounded-full border border-copper/50 px-2 py-0.5 font-mono text-[10px] uppercase tracking-widest text-copper">Testnet preview</span>
-          </Link>
+           </Link>
           <nav className="flex items-stretch">
             <div className="hidden md:flex">
               {TABS.map((t) => {
@@ -44,9 +43,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       </header>
       <main className="mx-auto max-w-[1280px] px-6 py-12 lg:px-10 lg:py-16">{children}</main>
-      <footer className="border-t border-rule px-6 py-6 font-mono text-[11px] uppercase tracking-widest text-moss lg:px-10">
-        All figures are Example values · Testnet preview, no real assets · Not a bridge · Not an official Robinhood token
-      </footer>
     </div>
   );
 }
@@ -65,7 +61,6 @@ export function NeedWallet() {
   return (
     <div className="border border-rule p-10 text-center">
       <p className="font-serif text-2xl text-cream-hi">Connect a wallet to continue.</p>
-      <p className="mt-2 text-sage">This is a testnet preview. Nothing here touches real assets.</p>
       <button onClick={actions.connect} className="mt-6 bg-cream px-6 py-3 text-sm font-medium text-forest hover:bg-copper">Connect wallet</button>
     </div>
   );

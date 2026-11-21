@@ -45,7 +45,6 @@ export function ReservesTable() {
           <span className="text-moss">□ headroom {f(r.locked - r.out - r.flight)}</span>
         </div>
       </div>
-      <div className="border-t border-rule px-5 py-3 font-mono text-[10px] uppercase tracking-widest text-copper">Example data · click a row</div>
-    </div>
+     </div>
   );
 }
