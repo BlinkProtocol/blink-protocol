@@ -19,7 +19,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <header className="sticky top-0 z-50 border-b border-rule bg-forest/90 backdrop-blur">
         <div className="flex h-16 items-stretch justify-between pl-6 lg:pl-10">
           <Link href="/" className="flex items-center gap-2.5 text-cream" aria-label="Blink home">
-            <svg width="20" height="20" viewBox="0 0 22 22" aria-hidden><path d="M11 1 L21 11 L11 21 L1 11 Z" fill="none" stroke="currentColor" strokeWidth="1.4" /><path d="M11 6 L16 11 L11 16 L6 11 Z" fill="var(--copper)" /></svg>
+{/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/blink-mark.png" alt="" width={23} height={22} className="h-[22px] w-auto" />
             <span className="text-[14px] font-medium tracking-[0.2em]">BLINK</span>
            </Link>
           <nav className="flex items-stretch">

@@ -19,10 +19,8 @@ const NAV = [
 function Logo() {
   return (
     <a href="#" className="flex items-center gap-2.5 text-cream" aria-label="Blink Protocol home">
-      <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden>
-        <path d="M11 1 L21 11 L11 21 L1 11 Z" fill="none" stroke="currentColor" strokeWidth="1.4" />
-        <path d="M11 6 L16 11 L11 16 L6 11 Z" fill="var(--copper)" className="blinkdot" />
-      </svg>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src="/blink-mark.png" alt="" width={26} height={24} className="h-6 w-auto" />
       <span className="text-[15px] font-medium tracking-[0.2em]">BLINK</span>
     </a>
   );
