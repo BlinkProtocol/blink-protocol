@@ -3,6 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useConnect, useConnection, useDisconnect } from "wagmi";
 import { Providers } from "@/components/providers";
+import { TxPopup } from "@/components/tx-popup";
 import { FAUCETS } from "@/lib/onchain";
 
 const TABS = [
@@ -14,7 +15,7 @@ const TABS = [
 ];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
-  return <Providers><Shell>{children}</Shell></Providers>;
+  return <Providers><Shell>{children}</Shell><TxPopup /></Providers>;
 }
 
 function WalletButton() {

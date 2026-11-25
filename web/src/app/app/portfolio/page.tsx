@@ -5,6 +5,7 @@ import { readContract, writeContract } from "wagmi/actions";
 import { NeedWallet, PageHead } from "@/components/app-shell";
 import { adapterAbi, marketAbi, receiptAbi, vaultAbi } from "@/lib/abi";
 import { config, BASE } from "@/lib/wagmi";
+import { showTx } from "@/components/tx-popup";
 import { A, ccipUrl, chainName, fmt, logAct, reason, run, sharesToAssets, txUrl, usd, useActivity, useBlinkState } from "@/lib/onchain";
 
 export default function Portfolio() {
@@ -48,6 +49,7 @@ export default function Portfolio() {
       }
       logAct({ label: `Redeem ${fmt(b, 18)} bTSLA to Robinhood Chain`, chainId: BASE, hash: rc.transactionHash, msg: msg ?? undefined });
       setOut({ hash: rc.transactionHash, msg }); s.refetch();
+      showTx({ title: `${fmt(b, 18)} bTSLA redeemed`, detail: "Base Sepolia · burned → CCIP to Robinhood Chain", chainId: BASE, hash: rc.transactionHash, msg: msg ?? undefined, note: "TSLA is released to your wallet on Robinhood Chain when CCIP delivers (~15–25 min on testnet)." });
     } catch (e) {
       setErr(reason(e));
     } finally {

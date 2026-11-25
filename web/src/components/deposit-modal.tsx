@@ -5,6 +5,7 @@ import { decodeEventLog, maxUint256, pad, parseUnits, toHex, erc20Abi, type Hex 
 import { getPublicClient, readContract, writeContract } from "wagmi/actions";
 import { adapterAbi, senderAbi } from "@/lib/abi";
 import { config, RH, BASE } from "@/lib/wagmi";
+import { showTx } from "@/components/tx-popup";
 import { A, BASE_SELECTOR, ccipUrl, logAct, reason, run, sleep, txUrl } from "@/lib/onchain";
 
 type Live = "wait" | "live" | "done" | "fail";
@@ -60,6 +61,7 @@ export function DepositModal({ open, onClose, amt, address, allowance, onDone }:
       setLockTx(rc.transactionHash); setMsgId(id);
       logAct({ label: `Deposit ${amt} TSLA to Base`, chainId: RH, hash: rc.transactionHash, msg: id ?? undefined });
       mark(1, "done"); i = 2; mark(2, "live"); onDone();
+      showTx({ title: `${amt} TSLA locked`, detail: "Robinhood Chain · BlinkLockbox → CCIP to Base Sepolia", chainId: RH, hash: rc.transactionHash, msg: id ?? undefined, note: "bvTSLA lands on Base when CCIP delivers (~15–25 min on testnet)." });
 
       if (!id) throw new Error("No CCIP message id in receipt");
       const pc = getPublicClient(config, { chainId: BASE });
@@ -69,7 +71,12 @@ export function DepositModal({ open, onClose, amt, address, allowance, onDone }:
           pc.getContractEvents({ address: A.adapter, abi: adapterAbi, eventName: "OneClickCompleted", args: { messageId: id }, fromBlock: from }),
           pc.getContractEvents({ address: A.adapter, abi: adapterAbi, eventName: "MessageFailed", args: { messageId: id }, fromBlock: from }),
         ]);
-        if (ok.length) { mark(2, "done"); mark(3, "done"); setShares(ok[0].args.shares ?? null); onDone(); return; }
+        if (ok.length) {
+          mark(2, "done"); mark(3, "done"); setShares(ok[0].args.shares ?? null); onDone();
+          logAct({ label: `Delivered ${amt} TSLA as bvTSLA`, chainId: BASE, hash: ok[0].transactionHash, msg: id });
+          showTx({ title: "Delivered on Base", detail: `${amt} bTSLA minted and deposited · you hold bvTSLA`, chainId: BASE, hash: ok[0].transactionHash, msg: id });
+          return;
+        }
         if (bad.length) { mark(2, "done"); i = 3; throw new Error(`Delivered but stored as failed: ${String(bad[0].args.reason)} · refund available`); }
         await sleep(15_000);
       }
