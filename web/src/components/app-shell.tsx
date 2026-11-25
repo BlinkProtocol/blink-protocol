@@ -1,7 +1,9 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { actions, useBlink } from "@/lib/store";
+import { useConnect, useConnection, useDisconnect } from "wagmi";
+import { Providers } from "@/components/providers";
+import { FAUCETS } from "@/lib/onchain";
 
 const TABS = [
   { l: "Deposit", h: "/app" },
@@ -12,8 +14,28 @@ const TABS = [
 ];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
+  return <Providers><Shell>{children}</Shell></Providers>;
+}
+
+function WalletButton() {
+  const { address, isConnected } = useConnection();
+  const { mutate: connect, connectors, isPending } = useConnect();
+  const { mutate: disconnect } = useDisconnect();
+  if (isConnected && address)
+    return (
+      <button onClick={() => disconnect()} title="Disconnect" className="flex items-center gap-2 border-l border-rule bg-cream px-6 font-mono text-sm font-medium text-forest transition-colors hover:bg-copper">
+        <span className="h-2 w-2 rounded-full bg-[#4f9a6b]" />{address.slice(0, 6)}…{address.slice(-4)}
+      </button>
+    );
+  return (
+    <button disabled={isPending} onClick={() => connectors[0] && connect({ connector: connectors[0] })} className="flex items-center gap-2 border-l border-rule bg-cream px-6 text-sm font-medium text-forest transition-colors hover:bg-copper disabled:opacity-60">
+      {isPending ? "Check wallet…" : "Connect wallet"}
+    </button>
+  );
+}
+
+function Shell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
-  const { wallet } = useBlink();
   return (
     <div className="min-h-screen overflow-x-clip">
       <header className="sticky top-0 z-50 border-b border-rule bg-forest/90 backdrop-blur">
@@ -32,9 +54,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 );
               })}
             </div>
-            <button onClick={wallet ? actions.disconnect : actions.connect} className="flex items-center gap-2 border-l border-rule bg-cream px-6 text-sm font-medium text-forest transition-colors hover:bg-copper">
-              {wallet ? <><span className="h-2 w-2 rounded-full bg-[#4f9a6b]" />{wallet}</> : "Connect wallet"}
-            </button>
+            <WalletButton />
           </nav>
         </div>
         <div className="flex overflow-x-auto border-t border-rule md:hidden">
@@ -59,10 +79,31 @@ export function PageHead({ k, title, sub }: { k: string; title: string; sub?: st
 }
 
 export function NeedWallet() {
+  const { mutate: connect, connectors, isPending, error } = useConnect();
+  const has = typeof window !== "undefined" && "ethereum" in window;
   return (
     <div className="border border-rule p-10 text-center">
       <p className="font-serif text-2xl text-cream-hi">Connect a wallet to continue.</p>
-      <button onClick={actions.connect} className="mt-6 bg-cream px-6 py-3 text-sm font-medium text-forest hover:bg-copper">Connect wallet</button>
+      <p className="mx-auto mt-3 max-w-md text-sm text-sage">Any browser wallet works (MetaMask, Rabby, Coinbase Wallet). Blink adds Robinhood Chain Testnet and Base Sepolia for you.</p>
+      <button disabled={isPending} onClick={() => connectors[0] && connect({ connector: connectors[0] })} className="mt-6 bg-cream px-6 py-3 text-sm font-medium text-forest hover:bg-copper disabled:opacity-60">{isPending ? "Check wallet…" : "Connect wallet"}</button>
+      {!has && <p className="mt-4 text-sm text-copper">No browser wallet found. Install MetaMask or Rabby, then reload.</p>}
+      {error && <p className="mt-4 text-sm text-rust">{error.message.split("\n")[0]}</p>}
+    </div>
+  );
+}
+
+export function Faucets() {
+  return (
+    <div className="border border-rule">
+      <div className="border-b border-rule px-6 py-4 font-mono text-[11px] uppercase tracking-[0.2em] text-moss">Test assets · free</div>
+      <ul className="divide-y divide-rule text-sm">
+        {FAUCETS.map((f) => (
+          <li key={f.h} className="px-6 py-3.5">
+            <a href={f.h} target="_blank" rel="noreferrer" className="link-u text-cream-hi">{f.l} ↗</a>
+            <p className="mt-0.5 text-moss">{f.d}</p>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

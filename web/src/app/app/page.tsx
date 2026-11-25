@@ -1,40 +1,45 @@
 "use client";
 import { useCallback, useState } from "react";
-import { PageHead, NeedWallet } from "@/components/app-shell";
+import { formatUnits, parseUnits } from "viem";
+import { Faucets, NeedWallet, PageHead } from "@/components/app-shell";
 import { DepositModal } from "@/components/deposit-modal";
 import { CHAINS } from "@/components/chains";
-import { TICKERS, tk, usd, useBlink } from "@/lib/store";
-
-const BAL: Record<string, number> = { TSLA: 40, NVDA: 120, AAPL: 25, MSFT: 8, SPY: 6, AMZN: 15, META: 4 };
+import { DEC, fmt, usd, useBlinkState } from "@/lib/onchain";
 
 export default function Deposit() {
-  const { wallet } = useBlink();
-  const [t, setT] = useState("TSLA");
+  const s = useBlinkState();
   const [chain, setChain] = useState("Base");
-  const [amt, setAmt] = useState("10");
+  const [amt, setAmt] = useState("1");
   const [open, setOpen] = useState(false);
   const [run, setRun] = useState(0);
   const close = useCallback(() => setOpen(false), []);
+
+  let wei = BigInt(0);
+  try { wei = parseUnits(amt || "0", 18); } catch {}
   const n = Number(amt) || 0;
   const live = CHAINS.find((c) => c.name === chain)?.status === "Live";
-  const err = n <= 0 ? "Enter an amount" : n > BAL[t] ? "More than your balance" : !live ? `${chain} is coming soon` : null;
-  const T = tk(t);
+  const noGas = s.ethRh !== undefined && s.ethRh === BigInt(0);
+  const err = !live ? `${chain} is coming soon` : wei <= BigInt(0) ? "Enter an amount" : s.tsla === undefined ? (s.rhError ? "Robinhood Chain RPC unreachable · retrying" : "Reading balance…") : wei > s.tsla ? "More than your TSLA balance" : noGas ? "No ETH for gas on Robinhood Chain" : null;
+  const ltv = (s.ltvBps ?? 3500) / 10000;
 
   return (
     <>
-      <PageHead k="Deposit · one click" title="Put a stock token to work." sub="Pick a ticker and a destination. One signature locks it on Robinhood Chain and lands a vault receipt where you chose." />
-      {!wallet ? <NeedWallet /> : (
+      <PageHead k="Deposit · one click · testnet" title="Put a stock token to work." sub="Pick a destination. One signature locks TSLA on Robinhood Chain and lands a vault receipt on Base. Live contracts, test assets." />
+      {!s.address ? <NeedWallet /> : (
         <div className="grid gap-10 lg:grid-cols-[1.2fr_1fr]">
           <div className="space-y-8">
             <div>
               <Label>Ticker on Robinhood Chain</Label>
               <div className="grid grid-cols-2 gap-px border border-rule bg-rule sm:grid-cols-4">
-                {TICKERS.map((x) => (
-                  <button key={x.s} onClick={() => setT(x.s)} className={`bg-forest p-4 text-left transition-colors hover:bg-forest-2 ${t === x.s ? "outline outline-1 -outline-offset-1 outline-copper" : ""}`}>
-                    <div className="font-medium text-cream-hi">{x.s}</div>
-                    <div className="text-xs text-moss">Bal {BAL[x.s]}</div>
-                    {!x.borrow && <div className="mt-1 font-mono text-[9px] uppercase tracking-widest text-moss">Vault only</div>}
-                  </button>
+                <div className="bg-forest p-4 outline outline-1 -outline-offset-1 outline-copper">
+                  <div className="font-medium text-cream-hi">TSLA</div>
+                  <div className="text-xs text-moss">Bal {fmt(s.tsla, DEC.tsla)}</div>
+                </div>
+                {["AMZN", "PLTR", "NFLX"].map((t) => (
+                  <div key={t} className="bg-forest p-4 opacity-50">
+                    <div className="font-medium text-cream-hi">{t}</div>
+                    <div className="font-mono text-[9px] uppercase tracking-widest text-moss">Coming soon</div>
+                  </div>
                 ))}
               </div>
             </div>
@@ -52,19 +57,22 @@ export default function Deposit() {
               <Label>Amount</Label>
               <div className="flex border border-rule focus-within:border-copper">
                 <input inputMode="decimal" value={amt} onChange={(e) => setAmt(e.target.value.replace(/[^0-9.]/g, ""))} className="w-full bg-transparent px-4 py-4 font-serif text-3xl text-cream-hi outline-none" />
-                <button onClick={() => setAmt(String(BAL[t]))} className="border-l border-rule px-4 text-sm text-copper hover:bg-forest-2">Max</button>
+                <button onClick={() => s.tsla !== undefined && setAmt(formatUnits(s.tsla, 18))} className="border-l border-rule px-4 text-sm text-copper hover:bg-forest-2">Max</button>
               </div>
             </div>
+            <Faucets />
           </div>
           <aside className="h-fit border border-rule lg:sticky lg:top-24">
-            <div className="border-b border-rule px-6 py-4 font-mono text-[11px] uppercase tracking-[0.2em] text-moss">Summary · Example</div>
+            <div className="border-b border-rule px-6 py-4 font-mono text-[11px] uppercase tracking-[0.2em] text-moss">Summary · live</div>
             <dl className="divide-y divide-rule text-sm">
               {[
-                ["Locked on Robinhood Chain", `${n} ${t}`],
-                ["Receipt on " + chain, `${n} bv${t}`],
-                ["Example value", usd(n * T.px)],
-                ["Borrow limit", T.borrow ? `${T.ltv * 100}% LTV · ${usd(n * T.px * T.ltv)}` : "Not borrowable yet"],
-                ["Signatures", "1"],
+                ["Locked on Robinhood Chain", `${n} TSLA`],
+                ["Receipt on " + chain, `${n} bTSLA in bvTSLA`],
+                ["Relayed TSLA price", s.price ? usd(s.price) : "—"],
+                ["Value at that price", s.price ? usd(n * s.price) : "—"],
+                ["Borrow limit", `${ltv * 100}% LTV · ${s.price ? usd(n * s.price * ltv) : "—"}`],
+                ["ETH on Robinhood Chain", fmt(s.ethRh, 18, 5)],
+                ["Signatures", (s.tslaAllowance ?? BigInt(0)) >= wei && wei > BigInt(0) ? "1" : "2 (first time: approve)"],
               ].map(([a, b]) => (
                 <div key={a} className="flex justify-between gap-4 px-6 py-3.5"><dt className="text-sage">{a}</dt><dd className="text-right text-cream-hi">{b}</dd></div>
               ))}
@@ -75,7 +83,7 @@ export default function Deposit() {
           </aside>
         </div>
       )}
-      <DepositModal key={run} open={open} onClose={close} t={t} chain={chain} amt={n} />
+      {s.address && <DepositModal key={run} open={open} onClose={close} amt={amt} address={s.address} allowance={s.tslaAllowance} onDone={s.refetch} />}
     </>
   );
 }

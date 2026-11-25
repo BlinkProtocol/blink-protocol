@@ -1,71 +1,127 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { actions, tk, usd } from "@/lib/store";
+import { decodeEventLog, maxUint256, pad, parseUnits, toHex, erc20Abi, type Hex } from "viem";
+import { getPublicClient, readContract, writeContract } from "wagmi/actions";
+import { adapterAbi, senderAbi } from "@/lib/abi";
+import { config, RH, BASE } from "@/lib/wagmi";
+import { A, BASE_SELECTOR, ccipUrl, logAct, reason, run, sleep, txUrl } from "@/lib/onchain";
 
+type Live = "wait" | "live" | "done" | "fail";
 const STEPS = [
-  { l: "Sign", d: "One signature in your wallet on Robinhood Chain.", where: "Robinhood Chain" },
-  { l: "Lock", d: "Your stock token enters BlinkLockbox. It never leaves Robinhood Chain.", where: "BlinkLockbox" },
-  { l: "Carry", d: "BlinkSender passes the message over Chainlink CCIP.", where: "CCIP message" },
-  { l: "Mint", d: "BlinkAdapter mints the matching bTICKER on the destination.", where: "BlinkAdapter" },
-  { l: "Vault", d: "bTICKER is deposited to BlinkVault. You receive bvTICKER.", where: "BlinkVault" },
+  { l: "Approve", d: "Let BlinkSender move your TSLA. Once per wallet.", where: "Robinhood Chain" },
+  { l: "Sign & lock", d: "One signature. TSLA enters BlinkLockbox and the CCIP message leaves.", where: "BlinkSender" },
+  { l: "Carry", d: "Chainlink CCIP finalises the source block and delivers. Testnet takes ~15–25 min.", where: "CCIP" },
+  { l: "Mint & vault", d: "BlinkAdapter mints bTSLA and deposits it to BlinkVault for you.", where: "Base Sepolia" },
 ];
 
-export function DepositModal({ open, onClose, t, chain, amt }: { open: boolean; onClose: () => void; t: string; chain: string; amt: number }) {
-  const [step, setStep] = useState(-1);
+export function DepositModal({ open, onClose, amt, address, allowance, onDone }: {
+  open: boolean; onClose: () => void; amt: string; address: `0x${string}`; allowance?: bigint; onDone: () => void;
+}) {
+  const [st, setSt] = useState<Live[]>(["wait", "wait", "wait", "wait"]);
+  const [err, setErr] = useState<string | null>(null);
+  const [lockTx, setLockTx] = useState<string | null>(null);
+  const [msgId, setMsgId] = useState<Hex | null>(null);
+  const [shares, setShares] = useState<bigint | null>(null);
+  const [started, setStarted] = useState(false);
+  const alive = useRef(true);
+  useEffect(() => {
+    alive.current = true;
+    return () => { alive.current = false; };
+  }, []);
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [open, onClose]);
-  useEffect(() => {
-    if (step < 0 || step >= STEPS.length) return;
-    const h = setTimeout(() => {
-      if (step === STEPS.length - 1) actions.deposit(t, chain, amt);
-      setStep(step + 1);
-    }, step === 2 ? 1800 : 1100);
-    return () => clearTimeout(h);
-  }, [step, t, chain, amt]);
 
-  const done = step >= STEPS.length;
-  const T = tk(t);
+  const mark = (i: number, v: Live) => setSt((s) => s.map((x, j) => (j === i ? v : x)));
+
+  async function go() {
+    setStarted(true); setErr(null);
+    const amount = parseUnits(amt || "0", 18);
+    let i = 0;
+    try {
+      mark(0, "live");
+      if ((allowance ?? BigInt(0)) < amount) {
+        await run(RH, () => writeContract(config, { address: A.tsla, abi: erc20Abi, functionName: "approve", args: [A.sender, maxUint256], chainId: RH }));
+      }
+      mark(0, "done"); i = 1;
+
+      mark(1, "live");
+      const p = { vault: A.vault, beneficiary: pad(address), amount, minimumShares: BigInt(0), packedFlags: BigInt(0), corrId: toHex(crypto.getRandomValues(new Uint8Array(32))) } as const;
+      const [fee] = await readContract(config, { address: A.sender, abi: senderAbi, functionName: "quoteDeposit", args: [BASE_SELECTOR, p], chainId: RH });
+      const rc = await run(RH, () => writeContract(config, { address: A.sender, abi: senderAbi, functionName: "depositOneClick", args: [A.tsla, BASE_SELECTOR, p], value: (fee * BigInt(12)) / BigInt(10), chainId: RH }));
+      let id: Hex | null = null;
+      for (const l of rc.logs) {
+        try { const e = decodeEventLog({ abi: senderAbi, data: l.data, topics: l.topics }); if (e.eventName === "MessageSent") id = e.args.messageId; } catch {}
+      }
+      setLockTx(rc.transactionHash); setMsgId(id);
+      logAct({ label: `Deposit ${amt} TSLA to Base`, chainId: RH, hash: rc.transactionHash, msg: id ?? undefined });
+      mark(1, "done"); i = 2; mark(2, "live"); onDone();
+
+      if (!id) throw new Error("No CCIP message id in receipt");
+      const pc = getPublicClient(config, { chainId: BASE });
+      const from = (await pc.getBlockNumber()) - BigInt(50);
+      while (alive.current) {
+        const [ok, bad] = await Promise.all([
+          pc.getContractEvents({ address: A.adapter, abi: adapterAbi, eventName: "OneClickCompleted", args: { messageId: id }, fromBlock: from }),
+          pc.getContractEvents({ address: A.adapter, abi: adapterAbi, eventName: "MessageFailed", args: { messageId: id }, fromBlock: from }),
+        ]);
+        if (ok.length) { mark(2, "done"); mark(3, "done"); setShares(ok[0].args.shares ?? null); onDone(); return; }
+        if (bad.length) { mark(2, "done"); i = 3; throw new Error(`Delivered but stored as failed: ${String(bad[0].args.reason)} · refund available`); }
+        await sleep(15_000);
+      }
+    } catch (e) {
+      mark(i, "fail"); setErr(reason(e));
+    }
+  }
+
+  const done = st[3] === "done";
+  const flying = st[2] === "live";
+  const busy = started && !done && !err && !flying;
   return (
     <AnimatePresence>
       {open && (
-        <motion.div className="fixed inset-0 z-[90] flex items-end justify-center bg-black/60 p-4 backdrop-blur-sm sm:items-center" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => (step < 0 || done) && onClose()}>
+        <motion.div className="fixed inset-0 z-[90] flex items-end justify-center bg-black/60 p-4 backdrop-blur-sm sm:items-center" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => !busy && onClose()}>
           <motion.div role="dialog" aria-modal aria-label="Deposit" onClick={(e) => e.stopPropagation()} className="w-full max-w-lg border border-rule-strong bg-forest" initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 20, opacity: 0 }} transition={{ ease: [0.22, 1, 0.36, 1], duration: 0.45 }}>
             <div className="flex items-center justify-between border-b border-rule px-6 py-4">
-              <span className="font-mono text-[11px] uppercase tracking-[0.2em] text-copper">{done ? "Complete" : step < 0 ? "Review" : "In flight"}</span>
-              <button onClick={onClose} disabled={step >= 0 && !done} className="text-sage hover:text-cream-hi disabled:opacity-30" aria-label="Close">✕</button>
+              <span className="font-mono text-[11px] uppercase tracking-[0.2em] text-copper">{done ? "Complete" : err ? "Stopped" : flying ? "In flight" : started ? "Check wallet" : "Review"}</span>
+              <button onClick={onClose} disabled={busy} className="text-sage hover:text-cream-hi disabled:opacity-30" aria-label="Close">✕</button>
             </div>
             <div className="p-6">
               <div className="grid grid-cols-3 gap-px border border-rule bg-rule text-sm">
-                {[["You lock", `${amt} ${t}`], ["Receipt", `bv${t}`], ["On", chain]].map(([a, b]) => (
+                {[["You lock", `${amt} TSLA`], ["You receive", "bvTSLA"], ["On", "Base Sepolia"]].map(([a, b]) => (
                   <div key={a} className="bg-forest p-3"><div className="text-moss">{a}</div><div className="mt-1 font-medium text-cream-hi">{b}</div></div>
                 ))}
               </div>
-              <p className="mt-3 text-xs text-moss">Example value ≈ {usd(amt * T.px)}. bv{t} is a vault receipt, not {t} and not an official Robinhood token.</p>
-              <ol className="mt-6 space-y-0">
+              <p className="mt-3 text-xs text-moss">bvTSLA is a vault receipt, not TSLA and not an official Robinhood token. You pay gas on Robinhood Chain plus a small CCIP fee in ETH.</p>
+              <ol className="mt-6">
                 {STEPS.map((s, i) => {
-                  const st = step > i || done ? "done" : step === i ? "live" : "wait";
+                  const v = st[i];
                   return (
                     <li key={s.l} className="relative flex gap-4 pb-5 last:pb-0">
-                      {i < STEPS.length - 1 && <span className="absolute left-[11px] top-6 h-[calc(100%-18px)] w-px bg-rule"><motion.span className="block w-px bg-copper" animate={{ height: st === "done" ? "100%" : "0%" }} transition={{ duration: 0.5 }} /></span>}
-                      <span className={`relative z-10 mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border text-[11px] ${st === "done" ? "border-copper bg-copper text-forest" : st === "live" ? "border-copper text-copper" : "border-rule-strong text-moss"}`}>
-                        {st === "done" ? "✓" : i + 1}
-                        {st === "live" && <span className="absolute inset-0 animate-ping rounded-full border border-copper" />}
+                      {i < STEPS.length - 1 && <span className="absolute left-[11px] top-6 h-[calc(100%-18px)] w-px bg-rule"><motion.span className="block w-px bg-copper" animate={{ height: v === "done" ? "100%" : "0%" }} transition={{ duration: 0.5 }} /></span>}
+                      <span className={`relative z-10 mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border text-[11px] ${v === "done" ? "border-copper bg-copper text-forest" : v === "fail" ? "border-rust text-rust" : v === "live" ? "border-copper text-copper" : "border-rule-strong text-moss"}`}>
+                        {v === "done" ? "✓" : v === "fail" ? "!" : i + 1}
+                        {v === "live" && <span className="absolute inset-0 animate-ping rounded-full border border-copper" />}
                       </span>
-                      <div>
-                        <div className={`font-medium ${st === "wait" ? "text-moss" : "text-cream-hi"}`}>{s.l} <span className="ml-2 font-mono text-[10px] uppercase tracking-widest text-moss">{s.where}</span></div>
+                      <div className="min-w-0">
+                        <div className={`font-medium ${v === "wait" ? "text-moss" : "text-cream-hi"}`}>{s.l} <span className="ml-2 font-mono text-[10px] uppercase tracking-widest text-moss">{s.where}</span></div>
                         <div className="text-sm text-sage">{s.d}</div>
+                        {i === 1 && lockTx && <a href={txUrl(RH, lockTx)} target="_blank" rel="noreferrer" className="link-u mt-1 inline-block font-mono text-xs text-copper">tx {lockTx.slice(0, 10)}… ↗</a>}
+                        {i === 2 && msgId && <a href={ccipUrl(msgId)} target="_blank" rel="noreferrer" className="link-u mt-1 block font-mono text-xs text-copper">CCIP {msgId.slice(0, 10)}… ↗</a>}
+                        {i === 3 && shares !== null && <div className="mt-1 font-mono text-xs text-copper">+{(Number(shares / BigInt(10 ** 15)) / 1e6).toLocaleString("en-US", { maximumFractionDigits: 4 })} bvTSLA</div>}
                       </div>
                     </li>
                   );
                 })}
               </ol>
-              {step < 0 && <button onClick={() => setStep(0)} className="mt-6 w-full bg-cream py-3.5 text-sm font-medium text-forest transition-colors hover:bg-copper">Sign once</button>}
-              {step >= 0 && !done && <div className="mt-6 py-3.5 text-center font-mono text-xs uppercase tracking-widest text-copper">Keep this open · simulated testnet flow</div>}
+              {err && <div className="mt-5 break-words border border-rust/50 px-4 py-3 font-mono text-xs text-rust">{err}</div>}
+              {!started && <button onClick={go} className="mt-6 w-full bg-cream py-3.5 text-sm font-medium text-forest transition-colors hover:bg-copper">Sign once</button>}
+              {err && <button onClick={go} className="mt-4 w-full border border-rule-strong py-3.5 text-sm text-cream-hi hover:border-copper">Try again</button>}
+              {flying && <div className="mt-6 text-center font-mono text-xs uppercase tracking-widest text-copper">Safe to close · it lands on its own</div>}
               {done && (
                 <div className="mt-6 grid grid-cols-2 gap-3">
                   <a href="/app/portfolio" className="border border-rule-strong py-3.5 text-center text-sm text-cream-hi hover:border-copper">View portfolio</a>

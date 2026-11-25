@@ -1,56 +1,119 @@
 "use client";
-import Link from "next/link";
-import { PageHead, NeedWallet } from "@/components/app-shell";
-import { actions, metrics, usd, useBlink } from "@/lib/store";
+import { useState } from "react";
+import { decodeEventLog, type Hex } from "viem";
+import { readContract, writeContract } from "wagmi/actions";
+import { NeedWallet, PageHead } from "@/components/app-shell";
+import { adapterAbi, marketAbi, receiptAbi, vaultAbi } from "@/lib/abi";
+import { config, BASE } from "@/lib/wagmi";
+import { A, ccipUrl, chainName, fmt, logAct, reason, run, sharesToAssets, txUrl, usd, useActivity, useBlinkState } from "@/lib/onchain";
 
 export default function Portfolio() {
-  const { wallet, positions, activity } = useBlink();
-  if (!wallet) return <><PageHead k="Portfolio" title="What you have working." /><NeedWallet /></>;
-  const tot = positions.reduce((a, p) => { const m = metrics(p); return { v: a.v + m.value, d: a.d + p.debt }; }, { v: 0, d: 0 });
+  const s = useBlinkState();
+  const acts = useActivity();
+  const [busy, setBusy] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [out, setOut] = useState<{ hash: string; msg: Hex | null } | null>(null);
+
+  if (!s.address) return <><PageHead k="Portfolio" title="What you have working." /><NeedWallet /></>;
+  const me = s.address;
+
+  const wallet = Number(sharesToAssets(s.shares) ?? BigInt(0)) / 1e18;
+  const coll = Number(sharesToAssets(s.collateral) ?? BigInt(0)) / 1e18;
+  const debt = Number(s.debt ?? BigInt(0)) / 1e6;
+  const total = wallet + coll;
+  const px = s.price ?? 0;
+
+  // Redeem everything not locked as collateral: vault shares -> bTSLA -> burn + CCIP -> TSLA released on Robinhood Chain.
+  async function redeem() {
+    setErr(null); setOut(null);
+    try {
+      setBusy("Unlocking collateral");
+      if (s.collateral && s.collateral > BigInt(0) && debt === 0) {
+        await run(BASE, () => writeContract(config, { address: A.market, abi: marketAbi, functionName: "withdrawCollateral", args: [s.collateral!], chainId: BASE }));
+      }
+      setBusy("Leaving the vault");
+      const sh = await readContract(config, { address: A.vault, abi: vaultAbi, functionName: "balanceOf", args: [me], chainId: BASE });
+      if (sh > BigInt(0)) await run(BASE, () => writeContract(config, { address: A.vault, abi: vaultAbi, functionName: "redeem", args: [sh, me, me], chainId: BASE }));
+      const b = await readContract(config, { address: A.receipt, abi: receiptAbi, functionName: "balanceOf", args: [me], chainId: BASE });
+      if (b === BigInt(0)) throw new Error("Nothing to redeem");
+      setBusy("Approving bTSLA");
+      await run(BASE, () => writeContract(config, { address: A.receipt, abi: receiptAbi, functionName: "approve", args: [A.adapter, b], chainId: BASE }));
+      setBusy("Sending home");
+      const fee = await readContract(config, { address: A.adapter, abi: adapterAbi, functionName: "quoteRedeem", args: [A.vault, b, me], chainId: BASE });
+      const corr = ("0x" + Array.from(crypto.getRandomValues(new Uint8Array(32)), (x) => x.toString(16).padStart(2, "0")).join("")) as Hex;
+      const rc = await run(BASE, () => writeContract(config, { address: A.adapter, abi: adapterAbi, functionName: "redeemOneClick", args: [A.vault, b, me, corr], value: (fee * BigInt(12)) / BigInt(10), chainId: BASE }));
+      let msg: Hex | null = null;
+      for (const l of rc.logs) {
+        try { const e = decodeEventLog({ abi: adapterAbi, data: l.data, topics: l.topics }); if (e.eventName === "RedeemSent") msg = e.args.messageId; } catch {}
+      }
+      logAct({ label: `Redeem ${fmt(b, 18)} bTSLA to Robinhood Chain`, chainId: BASE, hash: rc.transactionHash, msg: msg ?? undefined });
+      setOut({ hash: rc.transactionHash, msg }); s.refetch();
+    } catch (e) {
+      setErr(reason(e));
+    } finally {
+      setBusy(null);
+    }
+  }
+
   return (
     <>
-      <PageHead k="Portfolio" title="What you have working." />
-      <div className="grid grid-cols-1 gap-px border border-rule bg-rule sm:grid-cols-3">
-        {[["Vault value · Example", usd(tot.v)], ["USDC borrowed", usd(tot.d)], ["Positions", String(positions.length)]].map(([a, b]) => (
+      <PageHead k="Portfolio · testnet" title="What you have working." sub="Read live from Base Sepolia and Robinhood Chain for the connected wallet." />
+      <div className="grid grid-cols-1 gap-px border border-rule bg-rule sm:grid-cols-4">
+        {[
+          ["bvTSLA held", total.toLocaleString("en-US", { maximumFractionDigits: 4 })],
+          ["Value at relayed price", usd(total * px)],
+          ["USDC borrowed", usd(debt)],
+          ["TSLA on Robinhood Chain", fmt(s.tsla, 18)],
+        ].map(([a, b]) => (
           <div key={a} className="bg-forest p-6"><div className="text-sm text-sage">{a}</div><div className="mt-2 font-serif text-4xl text-cream-hi">{b}</div></div>
         ))}
       </div>
-      <h2 className="mt-14 mb-4 font-serif text-2xl text-cream-hi">Vault positions</h2>
-      {positions.length === 0 ? (
-        <div className="border border-rule p-8 text-sage">Nothing deposited yet. <Link href="/app" className="link-u text-cream-hi">Make your first deposit</Link></div>
+
+      <h2 className="mb-4 mt-14 font-serif text-2xl text-cream-hi">Vault position</h2>
+      {total === 0 ? (
+        <div className="border border-rule p-8 text-sage">Nothing in the vault yet. <a href="/app" className="link-u text-cream-hi">Make your first deposit</a>. A deposit in flight shows up here once CCIP delivers.</div>
       ) : (
         <div className="overflow-x-auto border border-rule">
           <table className="w-full min-w-[720px] text-sm">
-            <thead className="text-left text-moss"><tr className="border-b border-rule">{["Receipt", "Chain", "Amount", "Value", "Debt", "Health", ""].map((h) => <th key={h} className="px-5 py-3 font-normal">{h}</th>)}</tr></thead>
+            <thead className="text-left text-moss"><tr className="border-b border-rule">{["Receipt", "Chain", "In wallet", "As collateral", "Debt", ""].map((h) => <th key={h} className="px-5 py-3 font-normal">{h}</th>)}</tr></thead>
             <tbody>
-              {positions.map((p) => { const m = metrics(p); return (
-                <tr key={p.id} className="border-b border-rule last:border-0 hover:bg-forest-2">
-                  <td className="px-5 py-4 font-medium text-cream-hi">bv{p.t}</td>
-                  <td className="px-5 py-4 text-cream">{p.chain}</td>
-                  <td className="px-5 py-4 text-cream">{p.amt}</td>
-                  <td className="px-5 py-4 text-cream">{usd(m.value)}</td>
-                  <td className="px-5 py-4 text-cream">{usd(p.debt)}</td>
-                  <td className={`px-5 py-4 ${m.health < 1.2 ? "text-rust" : "text-cream"}`}>{m.health === Infinity ? "—" : m.health.toFixed(2)}</td>
-                  <td className="px-5 py-4 text-right">
-                    {p.debt > 0 ? <Link href="/app/borrow" className="link-u text-cream-hi">Manage loan</Link>
-                      : <button onClick={() => actions.withdraw(p.id)} className="link-u text-cream-hi">Withdraw</button>}
-                  </td>
-                </tr>); })}
+              <tr className="hover:bg-forest-2">
+                <td className="px-5 py-4 font-medium text-cream-hi">bvTSLA</td>
+                <td className="px-5 py-4 text-cream">Base Sepolia</td>
+                <td className="px-5 py-4 text-cream">{wallet.toLocaleString("en-US", { maximumFractionDigits: 4 })}</td>
+                <td className="px-5 py-4 text-cream">{coll.toLocaleString("en-US", { maximumFractionDigits: 4 })}</td>
+                <td className="px-5 py-4 text-cream">{usd(debt)}</td>
+                <td className="px-5 py-4 text-right">
+                  {debt > 0 ? <a href="/app/borrow" className="link-u text-cream-hi">Repay first</a>
+                    : <button disabled={!!busy} onClick={redeem} className="link-u text-cream-hi disabled:opacity-50">{busy ?? "Redeem to TSLA"}</button>}
+                </td>
+              </tr>
             </tbody>
           </table>
         </div>
       )}
-      <h2 className="mt-14 mb-4 font-serif text-2xl text-cream-hi">Activity</h2>
+      {err && <div className="mt-4 break-words border border-rust/50 px-4 py-3 font-mono text-xs text-rust">{err}</div>}
+      {out && (
+        <p className="mt-4 text-sm text-sage">
+          Sent. TSLA is released on Robinhood Chain when CCIP delivers (~15–25 min on testnet).{" "}
+          <a href={txUrl(BASE, out.hash)} target="_blank" rel="noreferrer" className="link-u text-copper">tx ↗</a>
+          {out.msg && <> · <a href={ccipUrl(out.msg)} target="_blank" rel="noreferrer" className="link-u text-copper">CCIP ↗</a></>}
+        </p>
+      )}
+
+      <h2 className="mb-4 mt-14 font-serif text-2xl text-cream-hi">Activity <span className="text-base text-moss">· this browser</span></h2>
       <ul className="divide-y divide-rule border border-rule text-sm">
-        {activity.length === 0 && <li className="p-5 text-sage">No activity yet.</li>}
-        {activity.slice(0, 12).map((a) => (
-          <li key={a.id} className="flex justify-between gap-4 px-5 py-3.5">
-            <span className="text-cream-hi capitalize">{a.kind} <span className="text-sage">· {a.t} · {a.chain}</span></span>
-            <span className="text-cream">{a.kind === "borrow" || a.kind === "repay" ? usd(a.v) + " USDC" : `${a.v} ${a.t}`}</span>
+        {acts.length === 0 && <li className="p-5 text-sage">No activity yet.</li>}
+        {acts.slice(0, 15).map((a) => (
+          <li key={a.id} className="flex flex-wrap justify-between gap-4 px-5 py-3.5">
+            <span className="text-cream-hi">{a.label} <span className="text-sage">· {chainName(a.chainId)} · {new Date(a.at).toLocaleString()}</span></span>
+            <span className="flex gap-4 font-mono text-xs">
+              <a href={txUrl(a.chainId, a.hash)} target="_blank" rel="noreferrer" className="link-u text-copper">tx ↗</a>
+              {a.msg && <a href={ccipUrl(a.msg)} target="_blank" rel="noreferrer" className="link-u text-copper">CCIP ↗</a>}
+            </span>
           </li>
         ))}
       </ul>
-      {(positions.length > 0 || activity.length > 0) && <button onClick={actions.reset} className="mt-6 text-xs text-moss hover:text-copper">Reset demo data</button>}
     </>
   );
 }
