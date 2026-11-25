@@ -3,7 +3,7 @@ import { Waves } from "@/components/waves";
 import { Blocks, Cursor, Magnetic, Parallax, Scramble, Section, Tilt, Words } from "@/components/fx";
 import { Lab } from "@/components/lab";
 import { ChainGrid } from "@/components/chain-grid";
-import { ReservesTable } from "@/components/reserves-table";
+import { ReservesTableLive } from "@/components/reserves-table";
 import { JourneyChart } from "@/components/journey";
 import { Story } from "@/components/story";
 import { ContractsList } from "@/components/contracts-list";
@@ -136,7 +136,7 @@ function Reserves() {
             {/* invariant */}locked <span className="text-copper">≥</span> outstanding + in-flight
           </p>
         </div>
-        <ReservesTable />
+        <ReservesTableLive />
       </div>
     </section>
   );

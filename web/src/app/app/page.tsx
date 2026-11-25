@@ -36,9 +36,9 @@ export default function Deposit() {
                   <div className="text-xs text-moss">Bal {fmt(s.tsla, DEC.tsla)}</div>
                 </div>
                 {["AMZN", "PLTR", "NFLX"].map((t) => (
-                  <div key={t} className="bg-forest p-4 opacity-50">
+                  <div key={t} className="bg-forest p-4 opacity-60">
                     <div className="font-medium text-cream-hi">{t}</div>
-                    <div className="font-mono text-[9px] uppercase tracking-widest text-moss">Coming soon</div>
+                    <div className="font-mono text-[10px] uppercase tracking-widest text-sage">Coming soon</div>
                   </div>
                 ))}
               </div>

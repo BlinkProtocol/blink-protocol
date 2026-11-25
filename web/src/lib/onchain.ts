@@ -1,6 +1,7 @@
 "use client";
 // Live testnet wiring: addresses, tx runner, revert-reason decoding, wallet state reads, activity log.
 import { useSyncExternalStore } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { BaseError, ContractFunctionRevertedError, erc20Abi, formatUnits, hexToString, zeroAddress, type Hash, type Hex } from "viem";
 import { useBalance, useConnection, useReadContracts } from "wagmi";
 import { getConnection, switchChain, waitForTransactionReceipt } from "wagmi/actions";
@@ -143,6 +144,21 @@ export function logAct(a: Omit<Act, "id" | "at">) {
   try { localStorage.setItem(KEY, JSON.stringify(acts)); } catch {}
   subs.forEach((f) => f());
 }
+export type ChainAct = { kind: string; label: string; chainId: number; hash: string; msg?: string; at: number; status?: "in-flight" | "done" };
+/** Activity for `user` read from both chains (via /api/activity). Survives closed tabs and other browsers. */
+export function useChainActivity(user?: string) {
+  return useQuery({
+    queryKey: ["activity", user],
+    enabled: !!user,
+    refetchInterval: 20_000,
+    queryFn: async () => {
+      const r = await fetch(`/api/activity?user=${user}`);
+      if (!r.ok) throw new Error("activity " + r.status);
+      return (await r.json()) as { items: ChainAct[]; failed: number[] };
+    },
+  });
+}
+
 export function useActivity() {
   return useSyncExternalStore(
     (f) => { load(); subs.add(f); return () => subs.delete(f); },

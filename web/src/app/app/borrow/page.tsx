@@ -81,7 +81,7 @@ export default function Borrow() {
       <div className="grid gap-10 lg:grid-cols-[1fr_1.1fr]">
         <div className="space-y-6">
           <div className="mb-3 font-mono text-[11px] uppercase tracking-[0.2em] text-moss">bvTSLA / USDC market · Base Sepolia</div>
-          <dl className="grid grid-cols-2 gap-px border border-rule bg-rule text-sm">
+          <dl className="grid grid-cols-1 gap-px border border-rule bg-rule text-sm min-[420px]:grid-cols-2">
             {[
               ["Relayed TSLA price", s.price ? usd(s.price) : "—"],
               ["Price gate", s.borrowOk === undefined ? "—" : s.borrowOk ? "Open" : s.borrowReason ?? "Closed"],

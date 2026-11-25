@@ -2,49 +2,92 @@
 
 import { motion } from "motion/react";
 import { useState } from "react";
+import { erc20Abi } from "viem";
+import { useReadContracts } from "wagmi";
 import { Scramble } from "./fx";
+import { Providers } from "./providers";
+import { lockboxAbi } from "@/lib/abi";
+import { A } from "@/lib/onchain";
+import { BASE, RH } from "@/lib/wagmi";
 
-const ROWS = [
-  { t: "TSLA", locked: 1240, out: 1220.5, flight: 12 },
-  { t: "NVDA", locked: 880, out: 880, flight: 0 },
-  { t: "AAPL", locked: 512.25, out: 490, flight: 8 },
-  { t: "SPY", locked: 96.4, out: 96.4, flight: 0 },
-];
-const f = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const SOON = ["AMZN", "PLTR", "NFLX"];
+const f = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 4 });
+const num = (v: unknown) => (typeof v === "bigint" ? Number(v) / 1e18 : undefined);
 
-/** Reserves table — click a row to inspect locked vs outstanding + in-flight. */
+/** Live reserves: BlinkLockbox counters on Robinhood Chain vs bTSLA supply on Base. Needs WagmiProvider above. */
 export function ReservesTable() {
-  const [sel, setSel] = useState(0);
-  const r = ROWS[sel];
-  const pctOut = (r.out / r.locked) * 100;
-  const pctFl = (r.flight / r.locked) * 100;
+  const q = useReadContracts({
+    contracts: [
+      { address: A.lockbox, abi: lockboxAbi, functionName: "locked", args: [A.tsla], chainId: RH },
+      { address: A.lockbox, abi: lockboxAbi, functionName: "outstanding", args: [A.tsla], chainId: RH },
+      { address: A.lockbox, abi: lockboxAbi, functionName: "inFlight", args: [A.tsla], chainId: RH },
+      { address: A.lockbox, abi: lockboxAbi, functionName: "isSolvent", args: [A.tsla], chainId: RH },
+      { address: A.tsla, abi: erc20Abi, functionName: "balanceOf", args: [A.lockbox], chainId: RH },
+    ],
+    query: { refetchInterval: 15_000 },
+  });
+  const supply = useReadContracts({
+    contracts: [{ address: A.receipt, abi: erc20Abi, functionName: "totalSupply", chainId: BASE }],
+    query: { refetchInterval: 15_000 },
+  });
+  const [open, setOpen] = useState(true);
+  const d = q.data;
+  const locked = num(d?.[0]?.result), out = num(d?.[1]?.result), flight = num(d?.[2]?.result), bal = num(d?.[4]?.result);
+  const solvent = d?.[3]?.result as boolean | undefined;
+  const minted = num(supply.data?.[0]?.result);
+  const ready = locked !== undefined && out !== undefined && flight !== undefined;
+  const base = Math.max(locked ?? 0, (out ?? 0) + (flight ?? 0), 1e-18);
+  const pctOut = ready ? ((out ?? 0) / base) * 100 : 0;
+  const pctFl = ready ? ((flight ?? 0) / base) * 100 : 0;
+  const status = !ready ? (q.isError ? "RPC unreachable" : "Reading…") : solvent ? "Backed" : "Shortfall";
+
   return (
     <div className="border border-rule">
       <div className="grid grid-cols-4 border-b border-rule px-5 py-3 text-xs text-moss">
         <span>Ticker</span><span className="text-right">Locked</span><span className="text-right">Receipts</span><span className="text-right">Status</span>
       </div>
-      {ROWS.map((x, i) => (
-        <button key={x.t} onClick={() => setSel(i)}
-          className={`relative grid w-full grid-cols-4 border-b border-rule px-5 py-4 text-left text-sm transition-colors ${sel === i ? "" : "hover:bg-forest-2"}`}>
-          {sel === i && <motion.span layoutId="rsel" className="absolute inset-0 border-l-2 border-copper bg-forest-2" />}
-          <span className="relative font-serif text-lg text-cream-hi">{x.t}</span>
-          <span className="relative text-right tabular-nums text-sage"><Scramble text={f(x.locked)} /></span>
-          <span className="relative text-right tabular-nums text-sage"><Scramble text={f(x.out + x.flight)} delay={200} /></span>
-          <span className="relative text-right text-copper">Backed</span>
-        </button>
+      <button onClick={() => setOpen((o) => !o)} className="relative grid w-full grid-cols-4 border-b border-rule px-5 py-4 text-left text-sm">
+        {open && <motion.span layoutId="rsel" className="absolute inset-0 border-l-2 border-copper bg-forest-2" />}
+        <span className="relative font-serif text-lg text-cream-hi">TSLA</span>
+        <span className="relative text-right tabular-nums text-sage">{ready ? <Scramble text={f(locked!)} /> : "—"}</span>
+        <span className="relative text-right tabular-nums text-sage">{ready ? <Scramble text={f(out! + flight!)} delay={200} /> : "—"}</span>
+        <span className={`relative text-right ${status === "Shortfall" ? "text-rust" : "text-copper"}`}>{status}</span>
+      </button>
+      {SOON.map((t) => (
+        <div key={t} className="grid grid-cols-4 border-b border-rule px-5 py-4 text-sm opacity-50">
+          <span className="font-serif text-lg text-cream-hi">{t}</span><span className="text-right text-moss">—</span><span className="text-right text-moss">—</span>
+          <span className="text-right font-mono text-[10px] uppercase tracking-widest text-moss">Coming soon</span>
+        </div>
       ))}
-      <div className="p-5">
-        <div className="flex justify-between text-xs text-moss"><span>{r.t} · locked on Robinhood Chain</span><span className="font-mono text-cream">{f(r.locked)}</span></div>
-        <div className="relative mt-2 h-3 w-full bg-rule">
-          <motion.div className="absolute inset-y-0 left-0 bg-sage" animate={{ width: `${pctOut}%` }} transition={{ type: "spring", stiffness: 120, damping: 20 }} />
-          <motion.div className="absolute inset-y-0 bg-copper" animate={{ left: `${pctOut}%`, width: `${pctFl}%` }} transition={{ type: "spring", stiffness: 120, damping: 20 }} />
+      {open && (
+        <div className="p-5">
+          <div className="flex justify-between gap-4 text-xs text-moss"><span>TSLA · locked in BlinkLockbox on Robinhood Chain</span><span className="font-mono text-cream">{ready ? f(locked!) : "—"}</span></div>
+          <div className="relative mt-2 h-3 w-full bg-rule">
+            <motion.div className="absolute inset-y-0 left-0 bg-sage" animate={{ width: `${pctOut}%` }} transition={{ type: "spring", stiffness: 120, damping: 20 }} />
+            <motion.div className="absolute inset-y-0 bg-copper" animate={{ left: `${pctOut}%`, width: `${pctFl}%` }} transition={{ type: "spring", stiffness: 120, damping: 20 }} />
+          </div>
+          <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-xs">
+            <span className="text-sage">■ outstanding {ready ? f(out!) : "—"}</span>
+            <span className="text-copper">■ in-flight {ready ? f(flight!) : "—"}</span>
+            <span className="text-moss">□ headroom {ready ? f(Math.max(0, locked! - out! - flight!)) : "—"}</span>
+          </div>
+          <dl className="mt-5 grid grid-cols-1 gap-px border border-rule bg-rule text-xs sm:grid-cols-3">
+            {[
+              ["Lockbox token balance", bal === undefined ? "—" : f(bal)],
+              ["bTSLA supply on Base", minted === undefined ? "—" : f(minted)],
+              ["isSolvent()", solvent === undefined ? "—" : String(solvent)],
+            ].map(([a, b]) => (
+              <div key={a} className="bg-forest px-4 py-3"><dt className="text-moss">{a}</dt><dd className="mt-1 font-mono text-cream-hi">{b}</dd></div>
+            ))}
+          </dl>
+          <p className="mt-3 text-xs text-moss">Live from Robinhood Chain Testnet and Base Sepolia · refreshes every 15 s.</p>
         </div>
-        <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-xs">
-          <span className="text-sage">■ outstanding {f(r.out)}</span>
-          <span className="text-copper">■ in-flight {f(r.flight)}</span>
-          <span className="text-moss">□ headroom {f(r.locked - r.out - r.flight)}</span>
-        </div>
-      </div>
-     </div>
+      )}
+    </div>
   );
+}
+
+/** Same table for pages outside the app shell (landing). */
+export function ReservesTableLive() {
+  return <Providers><ReservesTable /></Providers>;
 }

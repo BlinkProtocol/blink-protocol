@@ -4,7 +4,7 @@ import { ReservesTable } from "@/components/reserves-table";
 export default function Reserves() {
   return (
     <>
-      <PageHead k="Reserves · Example" title="Every receipt, counted against a lockbox." sub="The invariant BlinkLockbox enforces on every message: locked ≥ outstanding + in flight. Click a row to see the split." />
+      <PageHead k="Reserves · live · testnet" title="Every receipt, counted against a lockbox." sub="The invariant BlinkLockbox enforces on every message: locked ≥ outstanding + in flight. Click a row to see the split." />
       <ReservesTable />
       <div className="mt-10 grid gap-px border border-rule bg-rule sm:grid-cols-3">
         {[

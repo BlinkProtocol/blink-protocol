@@ -24,12 +24,12 @@ function WalletButton() {
   const { mutate: disconnect } = useDisconnect();
   if (isConnected && address)
     return (
-      <button onClick={() => disconnect()} title="Disconnect" className="flex items-center gap-2 border-l border-rule bg-cream px-6 font-mono text-sm font-medium text-forest transition-colors hover:bg-copper">
-        <span className="h-2 w-2 rounded-full bg-[#4f9a6b]" />{address.slice(0, 6)}…{address.slice(-4)}
+      <button onClick={() => disconnect()} title="Disconnect" className="flex items-center gap-2 border-l border-rule bg-cream px-4 font-mono text-sm font-medium text-forest transition-colors hover:bg-copper sm:px-6">
+        <span className="h-2 w-2 rounded-full bg-[#4f9a6b]" />{address.slice(0, 4)}…{address.slice(-4)}
       </button>
     );
   return (
-    <button disabled={isPending} onClick={() => connectors[0] && connect({ connector: connectors[0] })} className="flex items-center gap-2 border-l border-rule bg-cream px-6 text-sm font-medium text-forest transition-colors hover:bg-copper disabled:opacity-60">
+    <button disabled={isPending} onClick={() => connectors[0] && connect({ connector: connectors[0] })} className="flex items-center gap-2 border-l border-rule bg-cream px-4 text-sm font-medium text-forest transition-colors hover:bg-copper disabled:opacity-60 sm:px-6">
       {isPending ? "Check wallet…" : "Connect wallet"}
     </button>
   );
@@ -58,9 +58,9 @@ function Shell({ children }: { children: React.ReactNode }) {
             <WalletButton />
           </nav>
         </div>
-        <div className="flex overflow-x-auto border-t border-rule md:hidden">
+        <div className="flex overflow-x-auto border-t border-rule pr-4 [scrollbar-width:none] md:hidden [&::-webkit-scrollbar]:hidden">
           {TABS.map((t) => (
-            <Link key={t.h} href={t.h} className={`shrink-0 px-4 py-2.5 text-sm ${path === t.h ? "text-copper" : "text-cream"}`}>{t.l}</Link>
+            <Link key={t.h} href={t.h} className={`shrink-0 px-3.5 py-2.5 text-sm ${path === t.h ? "text-copper underline decoration-copper underline-offset-[6px]" : "text-cream"}`}>{t.l}</Link>
           ))}
         </div>
       </header>
@@ -73,7 +73,7 @@ export function PageHead({ k, title, sub }: { k: string; title: string; sub?: st
   return (
     <div className="mb-10 border-b border-rule pb-8">
       <div className="font-mono text-[11px] uppercase tracking-[0.2em] text-copper">{k}</div>
-      <h1 className="mt-3 font-serif text-[44px] font-medium leading-[1.05] tracking-[-0.02em] text-cream-hi sm:text-[56px]">{title}</h1>
+      <h1 className="mt-3 font-serif text-[36px] font-medium leading-[1.05] tracking-[-0.02em] text-cream-hi sm:text-[56px]">{title}</h1>
       {sub && <p className="mt-4 max-w-2xl text-lg leading-relaxed text-sage">{sub}</p>}
     </div>
   );

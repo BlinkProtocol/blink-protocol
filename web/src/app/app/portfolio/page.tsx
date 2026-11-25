@@ -6,11 +6,12 @@ import { NeedWallet, PageHead } from "@/components/app-shell";
 import { adapterAbi, marketAbi, receiptAbi, vaultAbi } from "@/lib/abi";
 import { config, BASE } from "@/lib/wagmi";
 import { showTx } from "@/components/tx-popup";
-import { A, ccipUrl, chainName, fmt, logAct, reason, run, sharesToAssets, txUrl, usd, useActivity, useBlinkState } from "@/lib/onchain";
+import { A, ccipUrl, chainName, fmt, logAct, reason, run, sharesToAssets, txUrl, usd, useActivity, useBlinkState, useChainActivity } from "@/lib/onchain";
 
 export default function Portfolio() {
   const s = useBlinkState();
-  const acts = useActivity();
+  const local = useActivity();
+  const chain = useChainActivity(s.address?.toLowerCase());
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [out, setOut] = useState<{ hash: string; msg: Hex | null } | null>(null);
@@ -60,14 +61,14 @@ export default function Portfolio() {
   return (
     <>
       <PageHead k="Portfolio · testnet" title="What you have working." sub="Read live from Base Sepolia and Robinhood Chain for the connected wallet." />
-      <div className="grid grid-cols-1 gap-px border border-rule bg-rule sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-px border border-rule bg-rule sm:grid-cols-4">
         {[
           ["bvTSLA held", total.toLocaleString("en-US", { maximumFractionDigits: 4 })],
           ["Value at relayed price", usd(total * px)],
           ["USDC borrowed", usd(debt)],
           ["TSLA on Robinhood Chain", fmt(s.tsla, 18)],
         ].map(([a, b]) => (
-          <div key={a} className="bg-forest p-6"><div className="text-sm text-sage">{a}</div><div className="mt-2 font-serif text-4xl text-cream-hi">{b}</div></div>
+          <div key={a} className="bg-forest p-4 sm:p-6"><div className="text-sm text-sage">{a}</div><div className="mt-2 font-serif text-3xl text-cream-hi sm:text-4xl">{b}</div></div>
         ))}
       </div>
 
@@ -103,19 +104,28 @@ export default function Portfolio() {
         </p>
       )}
 
-      <h2 className="mb-4 mt-14 font-serif text-2xl text-cream-hi">Activity <span className="text-base text-moss">· this browser</span></h2>
+      <h2 className="mb-4 mt-14 font-serif text-2xl text-cream-hi">Activity <span className="text-base text-moss">· on-chain, both chains</span></h2>
       <ul className="divide-y divide-rule border border-rule text-sm">
-        {acts.length === 0 && <li className="p-5 text-sage">No activity yet.</li>}
-        {acts.slice(0, 15).map((a) => (
-          <li key={a.id} className="flex flex-wrap justify-between gap-4 px-5 py-3.5">
-            <span className="text-cream-hi">{a.label} <span className="text-sage">· {chainName(a.chainId)} · {new Date(a.at).toLocaleString()}</span></span>
+        {chain.isLoading && <li className="p-5 text-sage">Reading Robinhood Chain and Base Sepolia…</li>}
+        {chain.data && chain.data.items.length === 0 && <li className="p-5 text-sage">No on-chain activity for this wallet yet.</li>}
+        {chain.data?.items.slice(0, 20).map((a) => (
+          <li key={a.hash + a.kind} className="flex flex-wrap items-center justify-between gap-4 px-5 py-3.5">
+            <span className="text-cream-hi">
+              {a.label}
+              {a.status === "in-flight" && <span className="ml-2 border border-copper px-1.5 py-0.5 font-mono text-[10px] uppercase tracking-widest text-copper">In flight</span>}
+              <span className="text-sage"> · {chainName(a.chainId)}{a.at ? ` · ${new Date(a.at).toLocaleString()}` : ""}</span>
+            </span>
             <span className="flex gap-4 font-mono text-xs">
               <a href={txUrl(a.chainId, a.hash)} target="_blank" rel="noreferrer" className="link-u text-copper">tx ↗</a>
               {a.msg && <a href={ccipUrl(a.msg)} target="_blank" rel="noreferrer" className="link-u text-copper">CCIP ↗</a>}
             </span>
           </li>
         ))}
+        {(chain.isError || (chain.data?.failed.length ?? 0) > 0) && <li className="p-5 text-xs text-moss">Explorer for {chain.data?.failed.map(chainName).join(", ") || "one chain"} did not answer · showing what loaded.</li>}
       </ul>
+      {local.length > 0 && !chain.data?.items.length && (
+        <p className="mt-3 text-xs text-moss">Just sent: {local[0].label} · <a href={txUrl(local[0].chainId, local[0].hash)} target="_blank" rel="noreferrer" className="link-u text-copper">tx ↗</a> (explorers index within a minute)</p>
+      )}
     </>
   );
 }
