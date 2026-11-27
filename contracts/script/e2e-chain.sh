@@ -20,8 +20,9 @@ txh() { python3 -c "
 import json,sys;raw=sys.stdin.read()
 try: print(json.loads(raw)['transactionHash'])
 except Exception: sys.exit('send failed: '+raw[-400:])"; }
-wait_gt() { # wait_gt <label> <baseline> <cmd...>
-  local l=$1 b=$2; shift 2; for i in $(seq 1 240); do v=$("$@" 2>/dev/null | awk '{print $1}'); [ -n "$v" ] && python3 -c "import sys;sys.exit(0 if $v>$b else 1)" && { echo "$v"; return 0; }; sleep 15; done; log "timeout waiting $l"; return 1; }
+HOOK=""  # run every 2 min while waiting (TSLA phase: re-execute failed CCIP messages on RH)
+wait_gt() { # wait_gt <label> <baseline> <cmd...>   gives up after WAIT_MIN minutes (default 75)
+  local l=$1 b=$2; shift 2; for i in $(seq 1 $(( ${WAIT_MIN:-75} * 4 ))); do v=$("$@" 2>/dev/null | awk '{print $1}'); [ -n "$v" ] && python3 -c "import sys;sys.exit(0 if $v>$b else 1)" && { echo "$v"; return 0; }; [ -n "$HOOK" ] && [ $((i % 8)) -eq 0 ] && { eval "$HOOK" >&2 || true; }; sleep 15; done; log "timeout waiting $l" >&2; return 1; }
 
 if [ -z "$(j $S deposit_tx)" ]; then
   P="($VAULT,$(cast abi-encode 'f(address)' $ME),$AMT,0,0,$(cast keccak "blink-e2e-$KEY-$(date +%s)"))"
@@ -35,7 +36,8 @@ if [ -z "$(j $S deposit_tx)" ]; then
 fi
 if [ -z "$(j $S shares_after)" ]; then
   log "waiting for bvTSLA on $KEY (CCIP)…"
-  V=$(wait_gt bvTSLA "$(j $S shares_before)" cast call $VAULT 'balanceOf(address)(uint256)' $ME --rpc-url $RPC)
+  V=$(wait_gt bvTSLA "$(j $S shares_before)" cast call $VAULT 'balanceOf(address)(uint256)' $ME --rpc-url $RPC) || {
+    log "no bvTSLA yet; check the message at https://ccip.chain.link/tx/$(j $S deposit_tx) and re-run to keep waiting"; exit 1; }
   put shares_after $V; log "bvTSLA arrived: $V"
 fi
 if [ -z "$(j $S redeem_tx)" ]; then
@@ -56,7 +58,9 @@ if [ -z "$(j $S redeem_tx)" ]; then
 fi
 if [ -z "$(j $S tsla_after)" ]; then
   log "waiting for TSLA release on RH…"
-  V=$(wait_gt TSLA "$(j $S tsla_before)" cast call $TSLA 'balanceOf(address)(uint256)' $ME --rpc-url $RHR)
+  HOOK="RH_RPC=$RHR python3 script/ccip-rescue.py | grep -v 'scanned'"
+  V=$(wait_gt TSLA "$(j $S tsla_before)" cast call $TSLA 'balanceOf(address)(uint256)' $ME --rpc-url $RHR) || {
+    log "no TSLA yet; check the message at https://ccip.chain.link/tx/$(j $S redeem_tx) and re-run to keep waiting"; exit 1; }
   put tsla_after $V; log "TSLA released on RH: $V"
 fi
 put passed "$(date -u +%FT%TZ)"; log "E2E PASSED"

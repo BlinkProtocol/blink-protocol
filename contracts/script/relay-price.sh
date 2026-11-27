@@ -43,4 +43,8 @@ while IFS='|' read -r RPC RELAY; do
 done <<< "$TARGETS"
 
 log "$TICK \$$(python3 -c "print($PX/1e8)") session=$WANT mode=$MODE"
+
+# re-execute Blink messages the CCIP executor left FAILED on RH (local forwarder first: ISP DNS blocks the RH RPC)
+RH=${RH_RPC:-$(curl -s -m 3 -o /dev/null http://127.0.0.1:8650 && echo http://127.0.0.1:8650 || echo "$RH_TESTNET_RPC")}
+RH_RPC=$RH python3 script/ccip-rescue.py 2>&1 | grep -vi private_key || { log "rescue failed"; FAIL=1; }
 exit $FAIL
