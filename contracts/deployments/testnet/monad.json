@@ -1,0 +1,16 @@
+{
+  "key": "monad",
+  "name": "Monad",
+  "chainId": 10143,
+  "selector": "2183018362218727504",
+  "router": "0x5aD0A67f4Da0E8665a3fbf15E4215A780407Cf33",
+  "usdc": "0x534b2f3A21130d7a60830c2Df862319e593943A3",
+  "adapter": "0xf28f1207ac74924fc857ed9b8d9e55dc25cc1fd5",
+  "receipt": "0x4854f35a8dd1c3e0b582d013b99682e2eb558479",
+  "vault": "0x88a82cc170151bda35e51d9b8064cb6d6b9de0b1",
+  "priceRelay": "0x52d182e2c8a53e74e36760d3da0391fa4e4e0ee7",
+  "creditMarket": "0xccebb599a233636158327d7338e81a8efd3267a0",
+  "deployBlock": 82850013,
+  "explorer": "https://testnet.monadexplorer.com",
+  "rpc": "https://testnet-rpc.monad.xyz"
+}

@@ -22,13 +22,25 @@ r = m["currentTradingPeriod"]["regular"]
 print(round(m["regularMarketPrice"] * 1e8), 1 if r["start"] <= time.time() < r["end"] else 0)')
 [ "$PX" -gt 0 ] || { log "bad price"; exit 1; }
 
-NOW=$(cast block latest --field timestamp --rpc-url "$RPC")
-TS=$((NOW - 5))
-K="--private-key $PRIVATE_KEY --rpc-url $RPC"
-cast send "$RELAY" "relay(int256,uint256,uint80,bool)" "$PX" "$TS" "$TS" false $K >/dev/null
-
+# every Live destination: "rpc relay" (Base first; Arbitrum shares Base's addresses)
+TARGETS="${BASE_SEPOLIA_RPC}|${PRICE_RELAY:-0x52d182e2C8A53E74E36760d3dA0391FA4e4E0ee7}
+${ARB_SEPOLIA_RPC:-https://sepolia-rollup.arbitrum.io/rpc}|0x52d182e2C8A53E74E36760d3dA0391FA4e4E0ee7
+${ETH_SEPOLIA_RPC:-https://sepolia.gateway.tenderly.co}|0x48B715816B46B963E50c241a0C5A0cb2773e4BAd
+${MONAD_RPC:-https://testnet-rpc.monad.xyz}|0x52d182e2C8A53E74E36760d3dA0391FA4e4E0ee7
+${FUJI_RPC:-https://api.avax-test.network/ext/bc/C/rpc}|0x52d182e2C8A53E74E36760d3dA0391FA4e4E0ee7"
 WANT=$([ "$MODE" = always ] && echo true || { [ "$OPEN" = 1 ] && echo true || echo false; })
-CUR=$(cast call "$RELAY" "sessionOpen()(bool)" --rpc-url "$RPC")
-[ "$CUR" = "$WANT" ] || cast send "$RELAY" "setSession(bool)" "$WANT" $K >/dev/null
+FAIL=0
+while IFS='|' read -r RPC RELAY; do
+  [ -n "$RPC" ] || continue
+  {
+    NOW=$(cast block latest --field timestamp --rpc-url "$RPC")
+    TS=$((NOW - 5))
+    K="--private-key $PRIVATE_KEY --rpc-url $RPC"
+    cast send "$RELAY" "relay(int256,uint256,uint80,bool)" "$PX" "$TS" "$TS" false $K >/dev/null
+    CUR=$(cast call "$RELAY" "sessionOpen()(bool)" --rpc-url "$RPC")
+    [ "$CUR" = "$WANT" ] || cast send "$RELAY" "setSession(bool)" "$WANT" $K >/dev/null
+  } || { log "relay failed on $(cast chain-id --rpc-url "$RPC" 2>/dev/null || echo ?)"; FAIL=1; }
+done <<< "$TARGETS"
 
 log "$TICK \$$(python3 -c "print($PX/1e8)") session=$WANT mode=$MODE"
+exit $FAIL

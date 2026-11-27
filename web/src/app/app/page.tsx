@@ -4,11 +4,13 @@ import { formatUnits, parseUnits } from "viem";
 import { Faucets, NeedWallet, PageHead } from "@/components/app-shell";
 import { DepositModal } from "@/components/deposit-modal";
 import { CHAINS } from "@/components/chains";
-import { DEC, fmt, usd, useBlinkState } from "@/lib/onchain";
+import { DEC, fmt, setDest, usd, useBlinkState, useDest } from "@/lib/onchain";
 
 export default function Deposit() {
-  const s = useBlinkState();
-  const [chain, setChain] = useState("Base");
+  const dest = useDest();
+  const s = useBlinkState(dest);
+  const [chain, setChainRaw] = useState(dest.name);
+  const setChain = (n: string) => { setChainRaw(n); if (CHAINS.find((c) => c.name === n)?.status === "Live") setDest(n); };
   const [amt, setAmt] = useState("1");
   const [open, setOpen] = useState(false);
   const [run, setRun] = useState(0);
@@ -24,7 +26,7 @@ export default function Deposit() {
 
   return (
     <>
-      <PageHead k="Deposit · one click · testnet" title="Put a stock token to work." sub="Pick a destination. One signature locks TSLA on Robinhood Chain and lands a vault receipt on Base. Live contracts, test assets." />
+      <PageHead k="Deposit · one click · testnet" title="Put a stock token to work." sub="Pick a destination. One signature locks TSLA on Robinhood Chain and lands a vault receipt on the chain you pick. Live contracts, test assets." />
       {!s.address ? <NeedWallet /> : (
         <div className="grid gap-10 lg:grid-cols-[1.2fr_1fr]">
           <div className="space-y-8">
@@ -83,7 +85,7 @@ export default function Deposit() {
           </aside>
         </div>
       )}
-      {s.address && <DepositModal key={run} open={open} onClose={close} amt={amt} address={s.address} allowance={s.tslaAllowance} onDone={s.refetch} />}
+      {s.address && <DepositModal key={run} open={open} onClose={close} amt={amt} address={s.address} allowance={s.tslaAllowance} onDone={s.refetch} dest={dest} />}
     </>
   );
 }

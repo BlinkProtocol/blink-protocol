@@ -4,14 +4,17 @@ import { erc20Abi, maxUint256, parseUnits } from "viem";
 import { writeContract } from "wagmi/actions";
 import { Faucets, NeedWallet, PageHead } from "@/components/app-shell";
 import { marketAbi, vaultAbi } from "@/lib/abi";
-import { config, BASE } from "@/lib/wagmi";
+import { config, type ChainId } from "@/lib/wagmi";
+import { DestPicker } from "@/components/dest-picker";
 import { showTx } from "@/components/tx-popup";
-import { A, DEC, fmt, logAct, reason, run, sharesToAssets, txUrl, usd, useBlinkState } from "@/lib/onchain";
+import { DEC, fmt, logAct, reason, run, sharesToAssets, txUrl, usd, useBlinkState, useDest } from "@/lib/onchain";
 
 type Mode = "collateral" | "borrow" | "repay";
 
 export default function Borrow() {
-  const s = useBlinkState();
+  const d = useDest();
+  const BASE = d.id as ChainId;
+  const s = useBlinkState(d);
   const [mode, setMode] = useState<Mode>("borrow");
   const [v, setV] = useState("");
   const [busy, setBusy] = useState(false);
@@ -50,21 +53,21 @@ export default function Borrow() {
       let hash: string;
       if (mode === "collateral") {
         const shares = n >= walletAssets ? walletShares : parseUnits(v, DEC.shares);
-        await run(BASE, () => writeContract(config, { address: A.vault, abi: vaultAbi, functionName: "approve", args: [A.market, shares], chainId: BASE }));
-        hash = (await run(BASE, () => writeContract(config, { address: A.market, abi: marketAbi, functionName: "depositCollateral", args: [shares], chainId: BASE }))).transactionHash;
+        await run(BASE, () => writeContract(config, { address: d.vault, abi: vaultAbi, functionName: "approve", args: [d.market, shares], chainId: BASE }));
+        hash = (await run(BASE, () => writeContract(config, { address: d.market, abi: marketAbi, functionName: "depositCollateral", args: [shares], chainId: BASE }))).transactionHash;
         logAct({ label: `Post ${v} bvTSLA as collateral`, chainId: BASE, hash });
-        showTx({ title: `${v} bvTSLA posted`, detail: "Base Sepolia · BlinkCreditMarket collateral", chainId: BASE, hash });
+        showTx({ title: `${v} bvTSLA posted`, detail: `${d.label} · BlinkCreditMarket collateral`, chainId: BASE, hash });
       } else if (mode === "borrow") {
-        hash = (await run(BASE, () => writeContract(config, { address: A.market, abi: marketAbi, functionName: "borrow", args: [parseUnits(v, 6)], chainId: BASE }))).transactionHash;
+        hash = (await run(BASE, () => writeContract(config, { address: d.market, abi: marketAbi, functionName: "borrow", args: [parseUnits(v, 6)], chainId: BASE }))).transactionHash;
         logAct({ label: `Borrow ${v} USDC`, chainId: BASE, hash });
-        showTx({ title: `${v} USDC borrowed`, detail: "Base Sepolia · BlinkCreditMarket → your wallet", chainId: BASE, hash });
+        showTx({ title: `${v} USDC borrowed`, detail: `${d.label} · BlinkCreditMarket → your wallet`, chainId: BASE, hash });
       } else {
         const all = n >= debt;
         const amt = all ? parseUnits((debt + 0.01).toFixed(6), 6) : parseUnits(v, 6); // repay caps at the live debt
-        await run(BASE, () => writeContract(config, { address: A.usdc, abi: erc20Abi, functionName: "approve", args: [A.market, all ? maxUint256 : amt], chainId: BASE }));
-        hash = (await run(BASE, () => writeContract(config, { address: A.market, abi: marketAbi, functionName: "repay", args: [amt], chainId: BASE }))).transactionHash;
+        await run(BASE, () => writeContract(config, { address: d.usdc, abi: erc20Abi, functionName: "approve", args: [d.market, all ? maxUint256 : amt], chainId: BASE }));
+        hash = (await run(BASE, () => writeContract(config, { address: d.market, abi: marketAbi, functionName: "repay", args: [amt], chainId: BASE }))).transactionHash;
         logAct({ label: `Repay ${all ? "all" : v} USDC`, chainId: BASE, hash });
-        showTx({ title: all ? "Loan repaid" : `${v} USDC repaid`, detail: "Base Sepolia · BlinkCreditMarket", chainId: BASE, hash });
+        showTx({ title: all ? "Loan repaid" : `${v} USDC repaid`, detail: `${d.label} · BlinkCreditMarket`, chainId: BASE, hash });
       }
       setLast(hash); setV(""); s.refetch();
     } catch (e) {
@@ -78,9 +81,10 @@ export default function Borrow() {
   return (
     <>
       {head}
+      <DestPicker />
       <div className="grid gap-10 lg:grid-cols-[1fr_1.1fr]">
         <div className="space-y-6">
-          <div className="mb-3 font-mono text-[11px] uppercase tracking-[0.2em] text-moss">bvTSLA / USDC market · Base Sepolia</div>
+          <div className="mb-3 font-mono text-[11px] uppercase tracking-[0.2em] text-moss">bvTSLA / USDC market · {d.label}</div>
           <dl className="grid grid-cols-1 gap-px border border-rule bg-rule text-sm min-[420px]:grid-cols-2">
             {[
               ["Relayed TSLA price", s.price ? usd(s.price) : "—"],

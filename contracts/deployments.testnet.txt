@@ -7,3 +7,21 @@
   CREDIT_MARKET= 0xccEbB599a233636158327d7338E81a8eFD3267a0
 MESSAGE_ID=0xa42db021760d5e7c3d99fd40740cd3d518e04787e6679edc26e9e97ae3a7b8e3
 REDEEM_MESSAGE_ID=0x0af397b96b80d0e272fb647c0e51e98c5ee7a72ca0a7d5d375533937114b302c
+
+# Arbitrum Sepolia (421614) — same addresses as Base; two-way e2e passed 2026-11-26
+#   deposit 0x3a7840745e1918b348e509312a369757334a6d76690acc5e3ede0fe4d5959ec1 · redeem 0x82fca84fbc661ec37be66139168d3c3e8392fce0ec0cc8398c2e16167274e497
+#   full record: deployments/testnet/arbitrum.json + arbitrum.e2e.json
+
+# Ethereum Sepolia (11155111) — own addresses (see deployments/testnet/ethereum.json); two-way e2e passed 2026-11-26
+#   adapter 0x9B59F7687cF30996592aC2136C4701f1b46625E5 · bTSLA 0xD940c0bd731Aa6a6E504Ec47fdB436E9D81F7CBB · bvTSLA 0x879A33D4af1D7295Bc3e1D79D2Fc568F88475F19
+#   priceRelay 0x48B715816B46B963E50c241a0C5A0cb2773e4BAd · creditMarket 0xd4E533aB64864F0b1722e99904Df65079A3F1876
+#   deposit 0x40b56b017296fdd3f82ef61c0056945254c7c3999143eb8ba603e94a6a433acc · redeem 0x19e2f1020661f035c3f59b72f8e2a8cde145dbf6f55584ed6c82b781e97e7564
+#   note: first attempt OOG at 500k receive gas; BlinkSender gasLimit raised to 800000 on RH
+
+# Monad testnet (10143) — same addresses as Base; two-way e2e passed 2026-11-26
+#   deposit 0x77a77ff3d3738799403979d5e2d862b2554608e313423b29b7ba6ff3e19c3856 · redeem 0x6906451075ae064f32c1540ce4574c9fbeda00931d70dabc7e322bb40ebdac65
+#   note: RH auto-exec failed NotEnoughGasForCall (CCIP executor gas 809500); manual OffRamp.execute 0xd1d25b7ce431e92153f190d028ae7a49e704ac91a861144d1aef3939a1832f4d
+
+# Avalanche Fuji (43113) — same addresses as Base, deployBlock 61694468; two-way e2e passed 2026-11-27
+#   deposit 0x18746344041daaf4230ebdff4e868f807adfa436bc29a893e70c02ef8b2940e2 · redeem 0x34b62a474d6dba2f74647411422fd8b9fdbed1dbf34be6c0c9024e1c153e8230
+#   RH release 0x0cccec555027d208f45d6cb2a0d34d82041454f56fa31d99b6dcf71707529001 (auto-exec, msg 0xf5396adef4cfdb91999b67ab12490844f359415c57f440219d15af3b730aa0e3)

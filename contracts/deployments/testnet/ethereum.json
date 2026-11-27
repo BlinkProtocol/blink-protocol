@@ -1,0 +1,16 @@
+{
+  "key": "ethereum",
+  "name": "Ethereum",
+  "chainId": 11155111,
+  "selector": "16015286601757825753",
+  "router": "0x0BF3dE8c5D3e8A2B34D2BEeB17ABfCeBaf363A59",
+  "usdc": "0x1c7D4B196Cb0C7B01d743Fbc6116a902379C7238",
+  "adapter": "0x9b59f7687cf30996592ac2136c4701f1b46625e5",
+  "receipt": "0xd940c0bd731aa6a6e504ec47fdb436e9d81f7cbb",
+  "vault": "0x879a33d4af1d7295bc3e1d79d2fc568f88475f19",
+  "priceRelay": "0x48b715816b46b963e50c241a0c5a0cb2773e4bad",
+  "creditMarket": "0xd4e533ab64864f0b1722e99904df65079a3f1876",
+  "deployBlock": 12214071,
+  "explorer": "https://sepolia.etherscan.io",
+  "rpc": "https://sepolia.gateway.tenderly.co"
+}

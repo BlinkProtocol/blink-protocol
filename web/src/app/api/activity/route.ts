@@ -2,15 +2,21 @@
 // GET /api/activity?user=0x...  -> events of the Blink contracts touching that user, newest first.
 // GET /api/activity             -> latest protocol events (all users).
 import { connection } from "next/server";
+import { createPublicClient, http, parseEventLogs } from "viem";
+import { LIVE, destById, type Dest } from "@/lib/dests";
+import { adapterAbi, marketAbi } from "@/lib/abi";
 
 const RH_EXPLORER = process.env.RH_EXPLORER_API || "https://explorer.testnet.chain.robinhood.com";
-const BASE_EXPLORER = "https://base-sepolia.blockscout.com";
+// Blockscout API where it answers server-side; other Live chains (Arbitrum Blockscout sits behind a bot wall) are scanned over RPC from their deploy block.
+const BLOCKSCOUT: Record<number, string> = { 84532: "https://base-sepolia.blockscout.com" };
 
 const SOURCES = [
   { chainId: 46630, api: RH_EXPLORER, address: "0x9E70c6E56FbFe9B2a3497EBa0b2f24265aBd1e8e" }, // BlinkLockbox
   { chainId: 46630, api: RH_EXPLORER, address: "0xE5750Aa2a0Aa3a54C28f327f80250DC3cF1a0d24" }, // BlinkSender (MessageSent: corrId -> messageId)
-  { chainId: 84532, api: BASE_EXPLORER, address: "0xF28F1207Ac74924fc857ed9b8D9E55Dc25CC1fD5" }, // BlinkAdapter
-  { chainId: 84532, api: BASE_EXPLORER, address: "0xccEbB599a233636158327d7338E81a8eFD3267a0" }, // BlinkCreditMarket TSLA
+  ...LIVE.filter((d) => BLOCKSCOUT[d.id]).flatMap((d) => [
+    { chainId: d.id, api: BLOCKSCOUT[d.id], address: d.adapter }, // BlinkAdapter
+    { chainId: d.id, api: BLOCKSCOUT[d.id], address: d.market }, // BlinkCreditMarket TSLA
+  ]),
 ];
 
 // event -> which param identifies the user, and how to describe it
@@ -19,7 +25,7 @@ const KINDS: Record<string, { user: string; label: (p: Record<string, string>) =
   Locked: { user: "user", label: (p) => `Deposit ${tok(p.amount)} TSLA · locked`, ref: "corrId" },
   Released: { user: "to", label: (p) => `${tok(p.amount)} TSLA released to wallet`, msg: "messageId", ref: "messageId" },
   ReleaseQueued: { user: "to", label: (p) => `${tok(p.amount)} TSLA release queued · issuer pause`, msg: "messageId" },
-  OneClickCompleted: { user: "beneficiary", label: (p) => `Delivered on Base · ${shares(p.shares)} bvTSLA`, msg: "messageId", ref: "corrId" },
+  OneClickCompleted: { user: "beneficiary", label: (p) => `Delivered · ${shares(p.shares)} bvTSLA`, msg: "messageId", ref: "corrId" },
   RedeemSent: { user: "user", label: (p) => `Redeem ${tok(p.amount)} bTSLA · sent home`, msg: "messageId", ref: "messageId" },
   MessageRefunded: { user: "to", label: (p) => `Refund ${tok(p.amount)} TSLA sent home`, msg: "messageId" },
   CollateralDeposited: { user: "user", label: (p) => `Posted ${shares(p.shares)} bvTSLA as collateral` },
@@ -60,11 +66,39 @@ async function pull(s: (typeof SOURCES)[number]): Promise<Raw[]> {
   return out;
 }
 
+const EV = [...adapterAbi, ...marketAbi];
+async function pullRpc(d: Dest): Promise<Raw[]> {
+  const c = createPublicClient({ transport: http(d.rpc, { timeout: 15_000 }) });
+  const address = [d.adapter, d.market];
+  let logs;
+  if (!d.logRange) logs = await c.getLogs({ address, fromBlock: d.deployBlock, toBlock: "latest" });
+  else {
+    // capped RPC (Monad: 100 blocks): newest 30 windows in parallel; older history is not in the feed
+    const tip = await c.getBlockNumber(), R = BigInt(d.logRange);
+    const wins = Array.from({ length: d.logRange >= 1000 ? 8 : 30 }, (_, i) => tip - R * BigInt(i + 1) + BigInt(1)).filter((f) => f + R > d.deployBlock);
+    logs = [];
+    for (let i = 0; i < wins.length; i += 5) // small batches: the public RPC rate-limits bursts
+      logs.push(...(await Promise.all(wins.slice(i, i + 5).map((f) => c.getLogs({ address, fromBlock: f < d.deployBlock ? d.deployBlock : f, toBlock: f + R - BigInt(1) })))).flat());
+  }
+  const ev = parseEventLogs({ abi: EV, logs }).slice(-50);
+  const ts = new Map<bigint, number>();
+  await Promise.all([...new Set(ev.map((l) => l.blockNumber))].map(async (b) => ts.set(b, Number((await c.getBlock({ blockNumber: b })).timestamp) * 1000)));
+  const out: Raw[] = [];
+  for (const l of ev) {
+    const k = KINDS[l.eventName];
+    if (!k) continue;
+    const p = Object.fromEntries(Object.entries(l.args as Record<string, unknown>).map(([a, v]) => [a, String(v)]));
+    out.push({ kind: l.eventName, label: k.label(p), chainId: d.id, hash: l.transactionHash, msg: k.msg ? p[k.msg] : undefined, ref: k.ref ? p[k.ref] : undefined, at: ts.get(l.blockNumber) ?? 0, user: (p[k.user] || "").toLowerCase() });
+  }
+  return out;
+}
+
 export async function GET(req: Request) {
   await connection();
   const user = new URL(req.url).searchParams.get("user")?.toLowerCase();
   if (user && !/^0x[0-9a-f]{40}$/.test(user)) return Response.json({ error: "bad user" }, { status: 400 });
-  const res = await Promise.allSettled(SOURCES.map(pull));
+  const viaRpc = LIVE.filter((d) => !BLOCKSCOUT[d.id]);
+  const res = await Promise.allSettled([...SOURCES.map(pull), ...viaRpc.map(pullRpc)]);
   const all = res.flatMap((r) => (r.status === "fulfilled" ? r.value : []));
   const msgOf = new Map(all.filter((x) => x.sent).map((x) => [x.sent!.corrId, x.sent!.messageId]));
   const landed = new Set(all.filter((x) => x.kind === "OneClickCompleted" || x.kind === "Released" || x.kind === "ReleaseQueued").map((x) => x.ref));
@@ -72,12 +106,15 @@ export async function GET(req: Request) {
     .filter((x) => !x.sent && (!user || x.user === user))
     .map(({ sent: _s, ...x }) => {
       void _s;
+      if (x.kind === "OneClickCompleted") x = { ...x, label: x.label.replace("Delivered", `Delivered on ${destById(x.chainId)?.name}`) };
       if (x.kind === "Locked") return { ...x, msg: msgOf.get(x.ref!), status: landed.has(x.ref) ? ("done" as const) : ("in-flight" as const) };
       if (x.kind === "RedeemSent") return { ...x, status: landed.has(x.ref) ? ("done" as const) : ("in-flight" as const) };
       return x;
     })
     .sort((a, b) => b.at - a.at)
     .slice(0, 50);
-  const failed = res.map((r, i) => (r.status === "rejected" ? SOURCES[i].chainId : null)).filter(Boolean);
+  const ids = [...SOURCES.map((s) => s.chainId), ...viaRpc.map((d) => d.id)];
+  const failed = res.map((r, i) => (r.status === "rejected" ? ids[i] : null)).filter(Boolean);
+  res.forEach((r, i) => r.status === "rejected" && console.error(`activity: chain ${ids[i]} failed:`, String(r.reason).slice(0, 300)));
   return Response.json({ items, failed }, { headers: { "cache-control": "public, max-age=10" } });
 }

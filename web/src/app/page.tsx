@@ -115,7 +115,7 @@ function Chains() {
       <div className="mx-auto max-w-[1440px] px-6 py-24 lg:px-20">
         <div className="flex flex-wrap items-end justify-between gap-6">
           <h2 className="font-serif text-4xl font-medium tracking-tight text-cream-hi sm:text-5xl"><Words text="11 chains on the rail" /></h2>
-          <p className="max-w-sm text-sage">Ten EVM chains in the first wave, with Base as the canary. Solana follows in wave two.</p>
+          <p className="max-w-sm text-sage">Ten EVM chains in the first wave. Base, Arbitrum, Ethereum, Monad and Avalanche are live on testnet. Solana follows in wave two.</p>
         </div>
         <ChainGrid />
       </div>

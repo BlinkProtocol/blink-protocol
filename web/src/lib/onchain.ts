@@ -6,8 +6,10 @@ import { BaseError, ContractFunctionRevertedError, erc20Abi, formatUnits, hexToS
 import { useBalance, useConnection, useReadContracts } from "wagmi";
 import { getConnection, switchChain, waitForTransactionReceipt } from "wagmi/actions";
 import { marketAbi, relayAbi, vaultAbi } from "./abi";
-import { BASE, config, RH, type ChainId } from "./wagmi";
+import { config, RH, type ChainId } from "./wagmi";
+import { DEFAULT_DEST, DESTS, destByName, destById, type Dest } from "./dests";
 
+// Robinhood Chain side (source). Per-destination addresses live in ./dests; adapter..usdc below are Base Sepolia (canary).
 // Source of truth: contracts/deployments.testnet.txt
 export const A = {
   tsla: "0xC9f9c86933092BbbfFF3CCb4b105A4A94bf3Bd4E", // official TSLA stock token, Robinhood Chain testnet
@@ -20,17 +22,41 @@ export const A = {
   market: "0xccEbB599a233636158327d7338E81a8eFD3267a0",
   usdc: "0x036CbD53842c5426634e7929541eC2318f3dCF7e", // Circle USDC, Base Sepolia
 } as const;
-export const BASE_SELECTOR = BigInt("10344971235874465080");
 export const DEC = { tsla: 18, shares: 21, usdc: 6, price: 8 } as const;
 
-const EXPLORER: Record<number, string> = { [RH]: "https://explorer.testnet.chain.robinhood.com", [BASE]: "https://sepolia.basescan.org" };
-export const txUrl = (chainId: number, hash: string) => `${EXPLORER[chainId]}/tx/${hash}`;
+const RH_EXPLORER = "https://explorer.testnet.chain.robinhood.com";
+export const txUrl = (chainId: number, hash: string) => `${chainId === RH ? RH_EXPLORER : destById(chainId)?.explorer}/tx/${hash}`;
 export const ccipUrl = (id: string) => `https://ccip.chain.link/msg/${id}`;
-export const chainName = (id: number) => (id === RH ? "Robinhood Chain" : "Base Sepolia");
+export const chainName = (id: number) => (id === RH ? "Robinhood Chain" : destById(id)?.label ?? `Chain ${id}`);
+
+// ---------------- selected destination (shared by deposit, borrow, portfolio; kept in this browser) ----------------
+const DKEY = "blink-dest";
+let destName: string | null = null;
+const dsubs = new Set<() => void>();
+export function setDest(name: string) {
+  destName = name;
+  try { localStorage.setItem(DKEY, name); } catch {}
+  dsubs.forEach((f) => f());
+}
+/** Currently selected destination (falls back to Base). Only Live chains are selectable for actions. */
+export function useDest(): Dest {
+  const name = useSyncExternalStore(
+    (f) => { dsubs.add(f); return () => dsubs.delete(f); },
+    () => { if (destName === null) { try { destName = localStorage.getItem(DKEY) ?? ""; } catch { destName = ""; } } return destName; },
+    () => "",
+  );
+  const d = destByName(name);
+  return d && d.live ? d : DEFAULT_DEST;
+}
+export { DESTS };
 
 export const FAUCETS = [
   { l: "TSLA + ETH on Robinhood Chain", h: "https://faucet.testnet.chain.robinhood.com", d: "Official faucet. 0.01 ETH and 5 stock tokens every 24 h." },
-  { l: "ETH on Base Sepolia", h: "https://console.optimism.io/faucet", d: "Pays the gas on the destination chain." },
+  { l: "ETH on Base Sepolia", h: "https://console.optimism.io/faucet", d: "Pays the gas on Base." },
+  { l: "ETH on Arbitrum Sepolia", h: "https://faucets.chain.link/arbitrum-sepolia", d: "Pays the gas on Arbitrum." },
+  { l: "ETH on Ethereum Sepolia", h: "https://faucets.chain.link/sepolia", d: "Pays the gas on Ethereum." },
+  { l: "AVAX on Avalanche Fuji", h: "https://build.avax.network/console/primary-network/faucet", d: "Pays the gas on Avalanche." },
+  { l: "MON on Monad testnet", h: "https://faucet.monad.xyz", d: "Pays the gas on Monad. The trip home costs more MON than the other chains." },
   { l: "USDC on Base Sepolia", h: "https://faucet.circle.com", d: "Only needed to repay or to supply the market." },
 ];
 
@@ -62,7 +88,8 @@ export const fmt = (v: bigint | undefined, d: number, p = 4) =>
 export const usd = (n: number) => "$" + n.toLocaleString("en-US", { maximumFractionDigits: 2 });
 
 /** Everything the app screens need for the connected wallet, refreshed every 10 s. */
-export function useBlinkState() {
+export function useBlinkState(d: Dest = DEFAULT_DEST) {
+  const D = d.id as ChainId;
   const { address } = useConnection();
   const u = address ?? zeroAddress;
   // one query per chain so a slow chain never blocks the other
@@ -75,23 +102,23 @@ export function useBlinkState() {
   });
   const base = useReadContracts({
     contracts: [
-      { address: A.vault, abi: vaultAbi, functionName: "balanceOf", args: [u], chainId: BASE },
-      { address: A.market, abi: marketAbi, functionName: "collateral", args: [u], chainId: BASE },
-      { address: A.market, abi: marketAbi, functionName: "debtOf", args: [u], chainId: BASE },
-      { address: A.market, abi: marketAbi, functionName: "maxBorrow", args: [u], chainId: BASE },
-      { address: A.usdc, abi: erc20Abi, functionName: "balanceOf", args: [u], chainId: BASE },
-      { address: A.market, abi: marketAbi, functionName: "cash", chainId: BASE },
-      { address: A.relay, abi: relayAbi, functionName: "price", chainId: BASE },
-      { address: A.relay, abi: relayAbi, functionName: "can", args: [2], chainId: BASE },
-      { address: A.market, abi: marketAbi, functionName: "ltvBps", chainId: BASE },
-      { address: A.market, abi: marketAbi, functionName: "liqBps", chainId: BASE },
-      { address: A.receipt, abi: erc20Abi, functionName: "balanceOf", args: [u], chainId: BASE },
-      { address: A.relay, abi: relayAbi, functionName: "updatedAt", chainId: BASE },
+      { address: d.vault, abi: vaultAbi, functionName: "balanceOf", args: [u], chainId: D },
+      { address: d.market, abi: marketAbi, functionName: "collateral", args: [u], chainId: D },
+      { address: d.market, abi: marketAbi, functionName: "debtOf", args: [u], chainId: D },
+      { address: d.market, abi: marketAbi, functionName: "maxBorrow", args: [u], chainId: D },
+      { address: d.usdc, abi: erc20Abi, functionName: "balanceOf", args: [u], chainId: D },
+      { address: d.market, abi: marketAbi, functionName: "cash", chainId: D },
+      { address: d.relay, abi: relayAbi, functionName: "price", chainId: D },
+      { address: d.relay, abi: relayAbi, functionName: "can", args: [2], chainId: D },
+      { address: d.market, abi: marketAbi, functionName: "ltvBps", chainId: D },
+      { address: d.market, abi: marketAbi, functionName: "liqBps", chainId: D },
+      { address: d.receipt, abi: erc20Abi, functionName: "balanceOf", args: [u], chainId: D },
+      { address: d.relay, abi: relayAbi, functionName: "updatedAt", chainId: D },
     ],
     query: { refetchInterval: 10_000 },
   });
   const ethRh = useBalance({ address, chainId: RH, query: { enabled: !!address, refetchInterval: 15_000 } });
-  const ethBase = useBalance({ address, chainId: BASE, query: { enabled: !!address, refetchInterval: 15_000 } });
+  const ethBase = useBalance({ address, chainId: D, query: { enabled: !!address, refetchInterval: 15_000 } });
   const pick = (d: typeof base.data | typeof rh.data, i: number) => (d?.[i]?.status === "success" ? d[i].result : undefined);
   const big = (d: typeof base.data | typeof rh.data, i: number) => pick(d, i) as bigint | undefined;
   const b = base.data;
@@ -100,6 +127,7 @@ export function useBlinkState() {
   const liq = pick(b, 9);
   const price = big(b, 6);
   return {
+    dest: d,
     address,
     loading: base.isLoading,
     refetch: () => { rh.refetch(); base.refetch(); ethRh.refetch(); ethBase.refetch(); },

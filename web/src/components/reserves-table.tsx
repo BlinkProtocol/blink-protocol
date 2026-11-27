@@ -8,13 +8,14 @@ import { Scramble } from "./fx";
 import { Providers } from "./providers";
 import { lockboxAbi } from "@/lib/abi";
 import { A } from "@/lib/onchain";
-import { BASE, RH } from "@/lib/wagmi";
+import { RH } from "@/lib/wagmi";
+import { LIVE } from "@/lib/dests";
 
 const SOON = ["AMZN", "PLTR", "NFLX"];
 const f = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 4 });
 const num = (v: unknown) => (typeof v === "bigint" ? Number(v) / 1e18 : undefined);
 
-/** Live reserves: BlinkLockbox counters on Robinhood Chain vs bTSLA supply on Base. Needs WagmiProvider above. */
+/** Live reserves: BlinkLockbox counters on Robinhood Chain vs bTSLA supply summed over every Live destination. Needs WagmiProvider above. */
 export function ReservesTable() {
   const q = useReadContracts({
     contracts: [
@@ -27,14 +28,15 @@ export function ReservesTable() {
     query: { refetchInterval: 15_000 },
   });
   const supply = useReadContracts({
-    contracts: [{ address: A.receipt, abi: erc20Abi, functionName: "totalSupply", chainId: BASE }],
+    contracts: LIVE.map((d) => ({ address: d.receipt, abi: erc20Abi, functionName: "totalSupply" as const, chainId: d.id as typeof RH })),
     query: { refetchInterval: 15_000 },
   });
   const [open, setOpen] = useState(true);
   const d = q.data;
   const locked = num(d?.[0]?.result), out = num(d?.[1]?.result), flight = num(d?.[2]?.result), bal = num(d?.[4]?.result);
   const solvent = d?.[3]?.result as boolean | undefined;
-  const minted = num(supply.data?.[0]?.result);
+  const sup = supply.data;
+  const minted = sup && sup.every((r) => r.status === "success") ? sup.reduce((t, r) => t + (num(r.result) ?? 0), 0) : undefined;
   const ready = locked !== undefined && out !== undefined && flight !== undefined;
   const base = Math.max(locked ?? 0, (out ?? 0) + (flight ?? 0), 1e-18);
   const pctOut = ready ? ((out ?? 0) / base) * 100 : 0;
@@ -74,13 +76,13 @@ export function ReservesTable() {
           <dl className="mt-5 grid grid-cols-1 gap-px border border-rule bg-rule text-xs sm:grid-cols-3">
             {[
               ["Lockbox token balance", bal === undefined ? "—" : f(bal)],
-              ["bTSLA supply on Base", minted === undefined ? "—" : f(minted)],
+              [LIVE.length > 1 ? `bTSLA supply · ${LIVE.length} chains` : `bTSLA supply on ${LIVE[0].name}`, minted === undefined ? "—" : f(minted)],
               ["isSolvent()", solvent === undefined ? "—" : String(solvent)],
             ].map(([a, b]) => (
               <div key={a} className="bg-forest px-4 py-3"><dt className="text-moss">{a}</dt><dd className="mt-1 font-mono text-cream-hi">{b}</dd></div>
             ))}
           </dl>
-          <p className="mt-3 text-xs text-moss">Live from Robinhood Chain Testnet and Base Sepolia · refreshes every 15 s.</p>
+          <p className="mt-3 text-xs text-moss">Live from Robinhood Chain Testnet and {LIVE.map((d) => d.label).join(", ")} · refreshes every 15 s.</p>
         </div>
       )}
     </div>

@@ -4,20 +4,21 @@ import { AnimatePresence, motion } from "motion/react";
 import { decodeEventLog, maxUint256, pad, parseUnits, toHex, erc20Abi, type Hex } from "viem";
 import { getPublicClient, readContract, writeContract } from "wagmi/actions";
 import { adapterAbi, senderAbi } from "@/lib/abi";
-import { config, RH, BASE } from "@/lib/wagmi";
+import { config, RH, type ChainId } from "@/lib/wagmi";
+import type { Dest } from "@/lib/dests";
 import { showTx } from "@/components/tx-popup";
-import { A, BASE_SELECTOR, ccipUrl, logAct, reason, run, sleep, txUrl } from "@/lib/onchain";
+import { A, ccipUrl, logAct, reason, run, sleep, txUrl } from "@/lib/onchain";
 
 type Live = "wait" | "live" | "done" | "fail";
-const STEPS = [
+const steps = (to: string) => [
   { l: "Approve", d: "Let BlinkSender move your TSLA. Once per wallet.", where: "Robinhood Chain" },
   { l: "Sign & lock", d: "One signature. TSLA enters BlinkLockbox and the CCIP message leaves.", where: "BlinkSender" },
   { l: "Carry", d: "Chainlink CCIP finalises the source block and delivers. Testnet takes ~15–25 min.", where: "CCIP" },
-  { l: "Mint & vault", d: "BlinkAdapter mints bTSLA and deposits it to BlinkVault for you.", where: "Base Sepolia" },
+  { l: "Mint & vault", d: "BlinkAdapter mints bTSLA and deposits it to BlinkVault for you.", where: to },
 ];
 
-export function DepositModal({ open, onClose, amt, address, allowance, onDone }: {
-  open: boolean; onClose: () => void; amt: string; address: `0x${string}`; allowance?: bigint; onDone: () => void;
+export function DepositModal({ open, onClose, amt, address, allowance, onDone, dest }: {
+  dest: Dest; open: boolean; onClose: () => void; amt: string; address: `0x${string}`; allowance?: bigint; onDone: () => void;
 }) {
   const [st, setSt] = useState<Live[]>(["wait", "wait", "wait", "wait"]);
   const [err, setErr] = useState<string | null>(null);
@@ -37,6 +38,8 @@ export function DepositModal({ open, onClose, amt, address, allowance, onDone }:
     return () => window.removeEventListener("keydown", onKey);
   }, [open, onClose]);
 
+  const D = dest.id as ChainId;
+  const STEPS = steps(dest.label);
   const mark = (i: number, v: Live) => setSt((s) => s.map((x, j) => (j === i ? v : x)));
 
   async function go() {
@@ -51,30 +54,30 @@ export function DepositModal({ open, onClose, amt, address, allowance, onDone }:
       mark(0, "done"); i = 1;
 
       mark(1, "live");
-      const p = { vault: A.vault, beneficiary: pad(address), amount, minimumShares: BigInt(0), packedFlags: BigInt(0), corrId: toHex(crypto.getRandomValues(new Uint8Array(32))) } as const;
-      const [fee] = await readContract(config, { address: A.sender, abi: senderAbi, functionName: "quoteDeposit", args: [BASE_SELECTOR, p], chainId: RH });
-      const rc = await run(RH, () => writeContract(config, { address: A.sender, abi: senderAbi, functionName: "depositOneClick", args: [A.tsla, BASE_SELECTOR, p], value: (fee * BigInt(12)) / BigInt(10), chainId: RH }));
+      const p = { vault: dest.vault, beneficiary: pad(address), amount, minimumShares: BigInt(0), packedFlags: BigInt(0), corrId: toHex(crypto.getRandomValues(new Uint8Array(32))) } as const;
+      const [fee] = await readContract(config, { address: A.sender, abi: senderAbi, functionName: "quoteDeposit", args: [dest.selector, p], chainId: RH });
+      const rc = await run(RH, () => writeContract(config, { address: A.sender, abi: senderAbi, functionName: "depositOneClick", args: [A.tsla, dest.selector, p], value: (fee * BigInt(12)) / BigInt(10), chainId: RH }));
       let id: Hex | null = null;
       for (const l of rc.logs) {
         try { const e = decodeEventLog({ abi: senderAbi, data: l.data, topics: l.topics }); if (e.eventName === "MessageSent") id = e.args.messageId; } catch {}
       }
       setLockTx(rc.transactionHash); setMsgId(id);
-      logAct({ label: `Deposit ${amt} TSLA to Base`, chainId: RH, hash: rc.transactionHash, msg: id ?? undefined });
+      logAct({ label: `Deposit ${amt} TSLA to ${dest.name}`, chainId: RH, hash: rc.transactionHash, msg: id ?? undefined });
       mark(1, "done"); i = 2; mark(2, "live"); onDone();
-      showTx({ title: `${amt} TSLA locked`, detail: "Robinhood Chain · BlinkLockbox → CCIP to Base Sepolia", chainId: RH, hash: rc.transactionHash, msg: id ?? undefined, note: "bvTSLA lands on Base when CCIP delivers (~15–25 min on testnet)." });
+      showTx({ title: `${amt} TSLA locked`, detail: `Robinhood Chain · BlinkLockbox → CCIP to ${dest.label}`, chainId: RH, hash: rc.transactionHash, msg: id ?? undefined, note: `bvTSLA lands on ${dest.name} when CCIP delivers (~15–25 min on testnet).` });
 
       if (!id) throw new Error("No CCIP message id in receipt");
-      const pc = getPublicClient(config, { chainId: BASE });
-      const from = (await pc.getBlockNumber()) - BigInt(50);
+      const pc = getPublicClient(config, { chainId: D });
+      const from = (await pc.getBlockNumber()) - BigInt(dest.id === 10143 ? 400 : 50);
       while (alive.current) {
         const [ok, bad] = await Promise.all([
-          pc.getContractEvents({ address: A.adapter, abi: adapterAbi, eventName: "OneClickCompleted", args: { messageId: id }, fromBlock: from }),
-          pc.getContractEvents({ address: A.adapter, abi: adapterAbi, eventName: "MessageFailed", args: { messageId: id }, fromBlock: from }),
+          pc.getContractEvents({ address: dest.adapter, abi: adapterAbi, eventName: "OneClickCompleted", args: { messageId: id }, fromBlock: from }),
+          pc.getContractEvents({ address: dest.adapter, abi: adapterAbi, eventName: "MessageFailed", args: { messageId: id }, fromBlock: from }),
         ]);
         if (ok.length) {
           mark(2, "done"); mark(3, "done"); setShares(ok[0].args.shares ?? null); onDone();
-          logAct({ label: `Delivered ${amt} TSLA as bvTSLA`, chainId: BASE, hash: ok[0].transactionHash, msg: id });
-          showTx({ title: "Delivered on Base", detail: `${amt} bTSLA minted and deposited · you hold bvTSLA`, chainId: BASE, hash: ok[0].transactionHash, msg: id });
+          logAct({ label: `Delivered ${amt} TSLA as bvTSLA`, chainId: D, hash: ok[0].transactionHash, msg: id });
+          showTx({ title: `Delivered on ${dest.name}`, detail: `${amt} bTSLA minted and deposited · you hold bvTSLA`, chainId: D, hash: ok[0].transactionHash, msg: id });
           return;
         }
         if (bad.length) { mark(2, "done"); i = 3; throw new Error(`Delivered but stored as failed: ${String(bad[0].args.reason)} · refund available`); }
@@ -99,7 +102,7 @@ export function DepositModal({ open, onClose, amt, address, allowance, onDone }:
             </div>
             <div className="p-6">
               <div className="grid grid-cols-3 gap-px border border-rule bg-rule text-sm">
-                {[["You lock", `${amt} TSLA`], ["You receive", "bvTSLA"], ["On", "Base Sepolia"]].map(([a, b]) => (
+                {[["You lock", `${amt} TSLA`], ["You receive", "bvTSLA"], ["On", dest.label]].map(([a, b]) => (
                   <div key={a} className="bg-forest p-3"><div className="text-moss">{a}</div><div className="mt-1 font-medium text-cream-hi">{b}</div></div>
                 ))}
               </div>

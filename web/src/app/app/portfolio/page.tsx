@@ -4,12 +4,15 @@ import { decodeEventLog, type Hex } from "viem";
 import { readContract, writeContract } from "wagmi/actions";
 import { NeedWallet, PageHead } from "@/components/app-shell";
 import { adapterAbi, marketAbi, receiptAbi, vaultAbi } from "@/lib/abi";
-import { config, BASE } from "@/lib/wagmi";
+import { config, type ChainId } from "@/lib/wagmi";
+import { DestPicker } from "@/components/dest-picker";
 import { showTx } from "@/components/tx-popup";
-import { A, ccipUrl, chainName, fmt, logAct, reason, run, sharesToAssets, txUrl, usd, useActivity, useBlinkState, useChainActivity } from "@/lib/onchain";
+import { ccipUrl, chainName, fmt, logAct, reason, run, sharesToAssets, txUrl, usd, useActivity, useBlinkState, useDest, useChainActivity } from "@/lib/onchain";
 
 export default function Portfolio() {
-  const s = useBlinkState();
+  const d = useDest();
+  const BASE = d.id as ChainId;
+  const s = useBlinkState(d);
   const local = useActivity();
   const chain = useChainActivity(s.address?.toLowerCase());
   const [busy, setBusy] = useState<string | null>(null);
@@ -31,26 +34,26 @@ export default function Portfolio() {
     try {
       setBusy("Unlocking collateral");
       if (s.collateral && s.collateral > BigInt(0) && debt === 0) {
-        await run(BASE, () => writeContract(config, { address: A.market, abi: marketAbi, functionName: "withdrawCollateral", args: [s.collateral!], chainId: BASE }));
+        await run(BASE, () => writeContract(config, { address: d.market, abi: marketAbi, functionName: "withdrawCollateral", args: [s.collateral!], chainId: BASE }));
       }
       setBusy("Leaving the vault");
-      const sh = await readContract(config, { address: A.vault, abi: vaultAbi, functionName: "balanceOf", args: [me], chainId: BASE });
-      if (sh > BigInt(0)) await run(BASE, () => writeContract(config, { address: A.vault, abi: vaultAbi, functionName: "redeem", args: [sh, me, me], chainId: BASE }));
-      const b = await readContract(config, { address: A.receipt, abi: receiptAbi, functionName: "balanceOf", args: [me], chainId: BASE });
+      const sh = await readContract(config, { address: d.vault, abi: vaultAbi, functionName: "balanceOf", args: [me], chainId: BASE });
+      if (sh > BigInt(0)) await run(BASE, () => writeContract(config, { address: d.vault, abi: vaultAbi, functionName: "redeem", args: [sh, me, me], chainId: BASE }));
+      const b = await readContract(config, { address: d.receipt, abi: receiptAbi, functionName: "balanceOf", args: [me], chainId: BASE });
       if (b === BigInt(0)) throw new Error("Nothing to redeem");
       setBusy("Approving bTSLA");
-      await run(BASE, () => writeContract(config, { address: A.receipt, abi: receiptAbi, functionName: "approve", args: [A.adapter, b], chainId: BASE }));
+      await run(BASE, () => writeContract(config, { address: d.receipt, abi: receiptAbi, functionName: "approve", args: [d.adapter, b], chainId: BASE }));
       setBusy("Sending home");
-      const fee = await readContract(config, { address: A.adapter, abi: adapterAbi, functionName: "quoteRedeem", args: [A.vault, b, me], chainId: BASE });
+      const fee = await readContract(config, { address: d.adapter, abi: adapterAbi, functionName: "quoteRedeem", args: [d.vault, b, me], chainId: BASE });
       const corr = ("0x" + Array.from(crypto.getRandomValues(new Uint8Array(32)), (x) => x.toString(16).padStart(2, "0")).join("")) as Hex;
-      const rc = await run(BASE, () => writeContract(config, { address: A.adapter, abi: adapterAbi, functionName: "redeemOneClick", args: [A.vault, b, me, corr], value: (fee * BigInt(12)) / BigInt(10), chainId: BASE }));
+      const rc = await run(BASE, () => writeContract(config, { address: d.adapter, abi: adapterAbi, functionName: "redeemOneClick", args: [d.vault, b, me, corr], value: (fee * BigInt(12)) / BigInt(10), chainId: BASE }));
       let msg: Hex | null = null;
       for (const l of rc.logs) {
         try { const e = decodeEventLog({ abi: adapterAbi, data: l.data, topics: l.topics }); if (e.eventName === "RedeemSent") msg = e.args.messageId; } catch {}
       }
       logAct({ label: `Redeem ${fmt(b, 18)} bTSLA to Robinhood Chain`, chainId: BASE, hash: rc.transactionHash, msg: msg ?? undefined });
       setOut({ hash: rc.transactionHash, msg }); s.refetch();
-      showTx({ title: `${fmt(b, 18)} bTSLA redeemed`, detail: "Base Sepolia · burned → CCIP to Robinhood Chain", chainId: BASE, hash: rc.transactionHash, msg: msg ?? undefined, note: "TSLA is released to your wallet on Robinhood Chain when CCIP delivers (~15–25 min on testnet)." });
+      showTx({ title: `${fmt(b, 18)} bTSLA redeemed`, detail: `${d.label} · burned → CCIP to Robinhood Chain`, chainId: BASE, hash: rc.transactionHash, msg: msg ?? undefined, note: "TSLA is released to your wallet on Robinhood Chain when CCIP delivers (~15–25 min on testnet)." });
     } catch (e) {
       setErr(reason(e));
     } finally {
@@ -60,7 +63,8 @@ export default function Portfolio() {
 
   return (
     <>
-      <PageHead k="Portfolio · testnet" title="What you have working." sub="Read live from Base Sepolia and Robinhood Chain for the connected wallet." />
+      <PageHead k="Portfolio · testnet" title="What you have working." sub={`Read live from ${d.label} and Robinhood Chain for the connected wallet.`} />
+      <DestPicker />
       <div className="grid grid-cols-2 gap-px border border-rule bg-rule sm:grid-cols-4">
         {[
           ["bvTSLA held", total.toLocaleString("en-US", { maximumFractionDigits: 4 })],
@@ -82,7 +86,7 @@ export default function Portfolio() {
             <tbody>
               <tr className="hover:bg-forest-2">
                 <td className="px-5 py-4 font-medium text-cream-hi">bvTSLA</td>
-                <td className="px-5 py-4 text-cream">Base Sepolia</td>
+                <td className="px-5 py-4 text-cream">{d.label}</td>
                 <td className="px-5 py-4 text-cream">{wallet.toLocaleString("en-US", { maximumFractionDigits: 4 })}</td>
                 <td className="px-5 py-4 text-cream">{coll.toLocaleString("en-US", { maximumFractionDigits: 4 })}</td>
                 <td className="px-5 py-4 text-cream">{usd(debt)}</td>
@@ -106,7 +110,7 @@ export default function Portfolio() {
 
       <h2 className="mb-4 mt-14 font-serif text-2xl text-cream-hi">Activity <span className="text-base text-moss">· on-chain, both chains</span></h2>
       <ul className="divide-y divide-rule border border-rule text-sm">
-        {chain.isLoading && <li className="p-5 text-sage">Reading Robinhood Chain and Base Sepolia…</li>}
+        {chain.isLoading && <li className="p-5 text-sage">Reading Robinhood Chain and {d.label}…</li>}
         {chain.data && chain.data.items.length === 0 && <li className="p-5 text-sage">No on-chain activity for this wallet yet.</li>}
         {chain.data?.items.slice(0, 20).map((a) => (
           <li key={a.hash + a.kind} className="flex flex-wrap items-center justify-between gap-4 px-5 py-3.5">

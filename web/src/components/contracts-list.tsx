@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { CONTRACTS, EXPLORERS, NETWORKS, type Net } from "@/lib/contracts";
+import { LIVE } from "@/lib/dests";
 
 const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 
@@ -68,6 +69,15 @@ export function ContractsList() {
                 );
               })}
             </ul>
+            {chain === "base" && net === "testnet" && LIVE.length > 1 && (
+              <p className="mt-4 text-sm text-sage">
+                Also live on{" "}
+                {LIVE.slice(1).map((d, i) => (
+                  <span key={d.key}>{i > 0 && ", "}<a href={`${d.explorer}/address/${d.adapter}`} target="_blank" rel="noreferrer" className="link-u text-cream-hi">{d.label}{d.adapter === LIVE[0].adapter ? " (same addresses)" : " (adapter)"} ↗</a></span>
+                ))}
+                .
+              </p>
+            )}
           </div>
         ))}
       </div>

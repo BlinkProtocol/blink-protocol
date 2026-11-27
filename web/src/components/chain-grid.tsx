@@ -51,7 +51,7 @@ export function ChainGrid() {
               </svg>
               <span className="font-serif text-xl text-copper">{c.name}</span>
               <span className="text-sage">
-                {c.status === "Live" ? "Live now on testnet — the canary for wave one." : c.wave.startsWith("W2") ? "Wave two. Solana support follows the EVM rollout." : "Wave one. Opens after the Base canary."}
+                {c.status === "Live" ? "Live now on testnet. Passed a two-way end-to-end run." : c.wave.startsWith("W2") ? "Wave two. Solana support follows the EVM rollout." : "Wave one. Goes live after its end-to-end run passes."}
               </span>
             </>
           ) : (

@@ -1,0 +1,13 @@
+{
+  "shares_before": "0",
+  "deposit_tx": "0x77a77ff3d3738799403979d5e2d862b2554608e313423b29b7ba6ff3e19c3856",
+  "shares_after": "100000000000000000000",
+  "tsla_before": "2400000000000000000",
+  "redeem_amount": "100000000000000000",
+  "redeem_tx": "0x6906451075ae064f32c1540ce4574c9fbeda00931d70dabc7e322bb40ebdac65",
+  "tsla_after": "2500000000000000000",
+  "redeem_msg": "0x33ff52a574899463362e934c7e19de35380a018728d3bda4c53d3dfa4dcec5a5",
+  "auto_exec_failed": "0xd7cf587c25dfa7497d8505c838a06fb464ec0868378f79a0ce97674794dfc155 NotEnoughGasForCall (executor tx gas 809500)",
+  "manual_exec_tx": "0xd1d25b7ce431e92153f190d028ae7a49e704ac91a861144d1aef3939a1832f4d",
+  "passed": "2026-11-26T08:40:00Z"
+}

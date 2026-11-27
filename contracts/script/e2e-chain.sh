@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+# End-to-end CCIP test for one deployed destination: RH TSLA -> one-click -> bvTSLA on <key>, then redeem back to RH.
+#   script/e2e-chain.sh <key> [amount=0.1]       (RH_RPC=http://127.0.0.1:8650 to use the local forwarder)
+# Phases are resumable: progress is stored in deployments/testnet/<key>.e2e.json.
+set -euo pipefail
+export PATH="$HOME/.foundry/bin:/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin"
+cd "$(dirname "$0")/.."
+KEY=${1:?usage: e2e-chain.sh <key> [amount]}; AMT=$(cast to-wei "${2:-0.1}")
+set -a; source .env; set +a
+case "$PRIVATE_KEY" in 0x*) ;; *) export PRIVATE_KEY=0x$PRIVATE_KEY ;; esac
+D=deployments/testnet/$KEY.json; S=deployments/testnet/$KEY.e2e.json
+j() { python3 -c "import json;print(json.load(open('$1')).get('$2',''))"; }
+put() { python3 -c "import json,os;p='$S';d=json.load(open(p)) if os.path.exists(p) else {};d['$1']='$2';json.dump(d,open(p,'w'),indent=2)"; }
+RPC=$(j $D rpc); VAULT=$(j $D vault); ADP=$(j $D adapter); RCPT=$(j $D receipt); SEL=$(j $D selector)
+RHR=${RH_RPC:-$RH_TESTNET_RPC}; ME=$(cast wallet address --private-key "$PRIVATE_KEY")
+TSLA=$RH_OFFICIAL_TOKEN; [ -f "$S" ] || echo '{}' > "$S"
+log() { echo "[$KEY $(date +%H:%M:%S)] $*"; }
+num() { cast call "$@" | awk '{print $1}'; }
+txh() { python3 -c "
+import json,sys;raw=sys.stdin.read()
+try: print(json.loads(raw)['transactionHash'])
+except Exception: sys.exit('send failed: '+raw[-400:])"; }
+wait_gt() { # wait_gt <label> <baseline> <cmd...>
+  local l=$1 b=$2; shift 2; for i in $(seq 1 240); do v=$("$@" 2>/dev/null | awk '{print $1}'); [ -n "$v" ] && python3 -c "import sys;sys.exit(0 if $v>$b else 1)" && { echo "$v"; return 0; }; sleep 15; done; log "timeout waiting $l"; return 1; }
+
+if [ -z "$(j $S deposit_tx)" ]; then
+  P="($VAULT,$(cast abi-encode 'f(address)' $ME),$AMT,0,0,$(cast keccak "blink-e2e-$KEY-$(date +%s)"))"
+  FEE=$(cast call $BLINK_SENDER 'quoteDeposit(uint64,(address,bytes32,uint256,uint256,uint256,bytes32))(uint256,uint256)' $SEL "$P" --rpc-url $RHR | head -1 | awk '{print $1}')
+  VAL=$(python3 -c "print($FEE*${FEE_MARGIN:-130}//100)")
+  log "RH: approve + depositOneClick $AMT wei TSLA, ccip fee $FEE"
+  cast send $TSLA 'approve(address,uint256)' $BLINK_SENDER $AMT --private-key "$PRIVATE_KEY" --rpc-url $RHR --json >/dev/null
+  put shares_before "$(num $VAULT 'balanceOf(address)(uint256)' $ME --rpc-url $RPC)"
+  T=$(cast send $BLINK_SENDER 'depositOneClick(address,uint64,(address,bytes32,uint256,uint256,uint256,bytes32))' $TSLA $SEL "$P" --value $VAL --private-key "$PRIVATE_KEY" --rpc-url $RHR --json | txh)
+  put deposit_tx $T; log "deposit tx $T"
+fi
+if [ -z "$(j $S shares_after)" ]; then
+  log "waiting for bvTSLA on $KEY (CCIP)…"
+  V=$(wait_gt bvTSLA "$(j $S shares_before)" cast call $VAULT 'balanceOf(address)(uint256)' $ME --rpc-url $RPC)
+  put shares_after $V; log "bvTSLA arrived: $V"
+fi
+if [ -z "$(j $S redeem_tx)" ]; then
+  SH=$(python3 -c "print($(j $S shares_after)-$(j $S shares_before))")
+  B0=$(num $RCPT 'balanceOf(address)(uint256)' $ME --rpc-url $RPC)
+  if [ -z "$(j $S redeem_amount)" ]; then
+    cast send $VAULT 'redeem(uint256,address,address)' $SH $ME $ME --private-key "$PRIVATE_KEY" --rpc-url $RPC --json >/dev/null
+    B1=$(num $RCPT 'balanceOf(address)(uint256)' $ME --rpc-url $RPC); OUT=$(python3 -c "print($B1-$B0)")
+    cast send $RCPT 'approve(address,uint256)' $ADP $OUT --private-key "$PRIVATE_KEY" --rpc-url $RPC --json >/dev/null
+    put redeem_amount $OUT
+  fi
+  OUT=$(j $S redeem_amount)
+  RF=$(num $ADP 'quoteRedeem(address,uint256,address)(uint256)' $VAULT $OUT $ME --rpc-url $RPC); RV=$(python3 -c "print($RF*${FEE_MARGIN:-130}//100)")
+  BAL=$(cast balance $ME --rpc-url $RPC); python3 -c "import sys;sys.exit(0 if $BAL>$RV else 1)" || { log "need $(cast from-wei $RV) native gas for the CCIP fee home, have $(cast from-wei $BAL) — top up and re-run"; exit 2; }
+  put tsla_before "$(num $TSLA 'balanceOf(address)(uint256)' $ME --rpc-url $RHR)"
+  T=$(cast send $ADP 'redeemOneClick(address,uint256,address,bytes32)' $VAULT $OUT $ME $(cast keccak "blink-e2e-back-$KEY") --value $RV --private-key "$PRIVATE_KEY" --rpc-url $RPC --json | txh)
+  put redeem_tx $T; log "redeem tx $T (burn $OUT bTSLA, fee $RF)"
+fi
+if [ -z "$(j $S tsla_after)" ]; then
+  log "waiting for TSLA release on RH…"
+  V=$(wait_gt TSLA "$(j $S tsla_before)" cast call $TSLA 'balanceOf(address)(uint256)' $ME --rpc-url $RHR)
+  put tsla_after $V; log "TSLA released on RH: $V"
+fi
+put passed "$(date -u +%FT%TZ)"; log "E2E PASSED"
