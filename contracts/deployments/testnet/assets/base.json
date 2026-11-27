@@ -1,0 +1,44 @@
+{
+  "TSLA": {
+    "receipt": "0x4854F35A8dD1C3e0B582D013b99682E2eb558479",
+    "vault": "0x88A82CC170151bdA35e51D9b8064CB6d6B9De0b1",
+    "priceRelay": "0x52d182e2C8A53E74E36760d3dA0391FA4e4E0ee7",
+    "creditMarket": "0xccEbB599a233636158327d7338E81a8eFD3267a0",
+    "deployBlock": 0
+  },
+  "AMZN": {
+    "receipt": "0x9b1363bdde28382058389304ccddbd0f21223f94",
+    "vault": "0x4df4db5c5eb920a2e98c0b6ddd579cfb1655d56a",
+    "priceRelay": "0xd2925b8af30a3a13c1509c642b7bdea9faae91c8",
+    "creditMarket": "0x4094f91b28987432a177b804858f26b5eaad959a",
+    "deployBlock": 64308012
+  },
+  "PLTR": {
+    "receipt": "0x7cd24bede927ee65c7cb947c5a9f4e3634cab712",
+    "vault": "0x7581fa87c36e74a3182ab3801fe09ec38618aa78",
+    "priceRelay": "0xb73cab99f0992f7cecd8a8a4f463af96124e0605",
+    "creditMarket": "0xc377a2b0511723c635c470f33c447007416e7b6b",
+    "deployBlock": 64308534
+  },
+  "NFLX": {
+    "receipt": "0x7603065fdb6136d0486b0beed886141bee163029",
+    "vault": "0x1cda7547ba43d86ef7d31782ae9023612096c32b",
+    "priceRelay": "0x1ecfc16eb3c1bac166c4d375ee2ba77b55af6ecd",
+    "creditMarket": "0xe2e355394560f812e5812d932cea0a4e5ec8452b",
+    "deployBlock": 64308899
+  },
+  "AMD": {
+    "receipt": "0x23c369264b4acbe9d5ee201fb40415244f0a3b36",
+    "vault": "0xce5a96b9d43a533654341a42548a55dc50f99ba3",
+    "priceRelay": "0xd7186252cf8ddff9c48bb66e36cc082584211b47",
+    "creditMarket": "0x8e0a9bef42f43487c86e664739ac7d627cf4e3f0",
+    "deployBlock": 64309260
+  },
+  "ANT": {
+    "receipt": "0x52cebc678773a1b894a7443c293ddbd6481bf589",
+    "vault": "0x42a79716a4d48a863b66ac28154c1e434063ebc8",
+    "priceRelay": "0x789f8f70195fd2855515733ad5e2fd3a80247b11",
+    "creditMarket": "0xf53d70599b98d67d3a758f3ceae7fc23b6e16bbb",
+    "deployBlock": 64309624
+  }
+}

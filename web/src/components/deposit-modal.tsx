@@ -5,20 +5,20 @@ import { decodeEventLog, maxUint256, pad, parseUnits, toHex, erc20Abi, type Hex 
 import { getPublicClient, readContract, writeContract } from "wagmi/actions";
 import { adapterAbi, senderAbi } from "@/lib/abi";
 import { config, RH, type ChainId } from "@/lib/wagmi";
-import type { Dest } from "@/lib/dests";
+import type { AssetDest } from "@/lib/onchain";
 import { showTx } from "@/components/tx-popup";
 import { A, ccipUrl, logAct, reason, run, sleep, txUrl } from "@/lib/onchain";
 
 type Live = "wait" | "live" | "done" | "fail";
-const steps = (to: string) => [
-  { l: "Approve", d: "Let BlinkSender move your TSLA. Once per wallet.", where: "Robinhood Chain" },
-  { l: "Sign & lock", d: "One signature. TSLA enters BlinkLockbox and the CCIP message leaves.", where: "BlinkSender" },
+const steps = (to: string, t: string, r: string) => [
+  { l: "Approve", d: `Let BlinkSender move your ${t}. Once per token.`, where: "Robinhood Chain" },
+  { l: "Sign & lock", d: `One signature. ${t} enters BlinkLockbox and the CCIP message leaves.`, where: "BlinkSender" },
   { l: "Carry", d: "Chainlink CCIP finalises the source block and delivers. Testnet takes ~15–25 min.", where: "CCIP" },
-  { l: "Mint & vault", d: "BlinkAdapter mints bTSLA and deposits it to BlinkVault for you.", where: to },
+  { l: "Mint & vault", d: `BlinkAdapter mints b${r} and deposits it to BlinkVault for you.`, where: to },
 ];
 
 export function DepositModal({ open, onClose, amt, address, allowance, onDone, dest }: {
-  dest: Dest; open: boolean; onClose: () => void; amt: string; address: `0x${string}`; allowance?: bigint; onDone: () => void;
+  dest: AssetDest; open: boolean; onClose: () => void; amt: string; address: `0x${string}`; allowance?: bigint; onDone: () => void;
 }) {
   const [st, setSt] = useState<Live[]>(["wait", "wait", "wait", "wait"]);
   const [err, setErr] = useState<string | null>(null);
@@ -39,7 +39,9 @@ export function DepositModal({ open, onClose, amt, address, allowance, onDone, d
   }, [open, onClose]);
 
   const D = dest.id as ChainId;
-  const STEPS = steps(dest.label);
+  const T = dest.asset.token;
+  const R = dest.asset.ticker;
+  const STEPS = steps(dest.label, T, R);
   const mark = (i: number, v: Live) => setSt((s) => s.map((x, j) => (j === i ? v : x)));
 
   async function go() {
@@ -49,22 +51,22 @@ export function DepositModal({ open, onClose, amt, address, allowance, onDone, d
     try {
       mark(0, "live");
       if ((allowance ?? BigInt(0)) < amount) {
-        await run(RH, () => writeContract(config, { address: A.tsla, abi: erc20Abi, functionName: "approve", args: [A.sender, maxUint256], chainId: RH }));
+        await run(RH, () => writeContract(config, { address: dest.asset.rh, abi: erc20Abi, functionName: "approve", args: [A.sender, maxUint256], chainId: RH }));
       }
       mark(0, "done"); i = 1;
 
       mark(1, "live");
       const p = { vault: dest.vault, beneficiary: pad(address), amount, minimumShares: BigInt(0), packedFlags: BigInt(0), corrId: toHex(crypto.getRandomValues(new Uint8Array(32))) } as const;
       const [fee] = await readContract(config, { address: A.sender, abi: senderAbi, functionName: "quoteDeposit", args: [dest.selector, p], chainId: RH });
-      const rc = await run(RH, () => writeContract(config, { address: A.sender, abi: senderAbi, functionName: "depositOneClick", args: [A.tsla, dest.selector, p], value: (fee * BigInt(12)) / BigInt(10), chainId: RH }));
+      const rc = await run(RH, () => writeContract(config, { address: A.sender, abi: senderAbi, functionName: "depositOneClick", args: [dest.asset.rh, dest.selector, p], value: (fee * BigInt(12)) / BigInt(10), chainId: RH }));
       let id: Hex | null = null;
       for (const l of rc.logs) {
         try { const e = decodeEventLog({ abi: senderAbi, data: l.data, topics: l.topics }); if (e.eventName === "MessageSent") id = e.args.messageId; } catch {}
       }
       setLockTx(rc.transactionHash); setMsgId(id);
-      logAct({ label: `Deposit ${amt} TSLA to ${dest.name}`, chainId: RH, hash: rc.transactionHash, msg: id ?? undefined });
+      logAct({ label: `Deposit ${amt} ${T} to ${dest.name}`, chainId: RH, hash: rc.transactionHash, msg: id ?? undefined });
       mark(1, "done"); i = 2; mark(2, "live"); onDone();
-      showTx({ title: `${amt} TSLA locked`, detail: `Robinhood Chain · BlinkLockbox → CCIP to ${dest.label}`, chainId: RH, hash: rc.transactionHash, msg: id ?? undefined, note: `bvTSLA lands on ${dest.name} when CCIP delivers (~15–25 min on testnet).` });
+      showTx({ title: `${amt} ${T} locked`, detail: `Robinhood Chain · BlinkLockbox → CCIP to ${dest.label}`, chainId: RH, hash: rc.transactionHash, msg: id ?? undefined, note: `bv${R} lands on ${dest.name} when CCIP delivers (~15–25 min on testnet).` });
 
       if (!id) throw new Error("No CCIP message id in receipt");
       const pc = getPublicClient(config, { chainId: D });
@@ -76,8 +78,8 @@ export function DepositModal({ open, onClose, amt, address, allowance, onDone, d
         ]);
         if (ok.length) {
           mark(2, "done"); mark(3, "done"); setShares(ok[0].args.shares ?? null); onDone();
-          logAct({ label: `Delivered ${amt} TSLA as bvTSLA`, chainId: D, hash: ok[0].transactionHash, msg: id });
-          showTx({ title: `Delivered on ${dest.name}`, detail: `${amt} bTSLA minted and deposited · you hold bvTSLA`, chainId: D, hash: ok[0].transactionHash, msg: id });
+          logAct({ label: `Delivered ${amt} ${T} as bv${R}`, chainId: D, hash: ok[0].transactionHash, msg: id });
+          showTx({ title: `Delivered on ${dest.name}`, detail: `${amt} b${R} minted and deposited · you hold bv${R}`, chainId: D, hash: ok[0].transactionHash, msg: id });
           return;
         }
         if (bad.length) { mark(2, "done"); i = 3; throw new Error(`Delivered but stored as failed: ${String(bad[0].args.reason)} · refund available`); }
@@ -102,11 +104,11 @@ export function DepositModal({ open, onClose, amt, address, allowance, onDone, d
             </div>
             <div className="p-6">
               <div className="grid grid-cols-3 gap-px border border-rule bg-rule text-sm">
-                {[["You lock", `${amt} TSLA`], ["You receive", "bvTSLA"], ["On", dest.label]].map(([a, b]) => (
+                {[["You lock", `${amt} ${T}`], ["You receive", `bv${R}`], ["On", dest.label]].map(([a, b]) => (
                   <div key={a} className="bg-forest p-3"><div className="text-moss">{a}</div><div className="mt-1 font-medium text-cream-hi">{b}</div></div>
                 ))}
               </div>
-              <p className="mt-3 text-xs text-moss">bvTSLA is a vault receipt, not TSLA and not an official Robinhood token. You pay gas on Robinhood Chain plus a small CCIP fee in ETH.</p>
+              <p className="mt-3 text-xs text-moss">{`bv${R} is a vault receipt, not ${T} and not an official Robinhood token.`}{dest.asset.official ? "" : ` ${T} itself is a Blink testnet stand-in for ${dest.asset.ticker}, not a Robinhood token.`} You pay gas on Robinhood Chain plus a small CCIP fee in ETH.</p>
               <ol className="mt-6">
                 {STEPS.map((s, i) => {
                   const v = st[i];
@@ -122,7 +124,7 @@ export function DepositModal({ open, onClose, amt, address, allowance, onDone, d
                         <div className="text-sm text-sage">{s.d}</div>
                         {i === 1 && lockTx && <a href={txUrl(RH, lockTx)} target="_blank" rel="noreferrer" className="link-u mt-1 inline-block font-mono text-xs text-copper">tx {lockTx.slice(0, 10)}… ↗</a>}
                         {i === 2 && msgId && <a href={ccipUrl(msgId)} target="_blank" rel="noreferrer" className="link-u mt-1 block font-mono text-xs text-copper">CCIP {msgId.slice(0, 10)}… ↗</a>}
-                        {i === 3 && shares !== null && <div className="mt-1 font-mono text-xs text-copper">+{(Number(shares / BigInt(10 ** 15)) / 1e6).toLocaleString("en-US", { maximumFractionDigits: 4 })} bvTSLA</div>}
+                        {i === 3 && shares !== null && <div className="mt-1 font-mono text-xs text-copper">+{(Number(shares / BigInt(10 ** 15)) / 1e6).toLocaleString("en-US", { maximumFractionDigits: 4 })} bv{R}</div>}
                       </div>
                     </li>
                   );

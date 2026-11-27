@@ -1,0 +1,10 @@
+{
+  "shares_before": "0",
+  "deposit_tx": "0x8221fb65df1f1194d6c7e9acd771b7a2fa6ed34831487fee0c3c8c619ab1f5e7",
+  "shares_after": "100000000000000000000",
+  "redeem_amount": "100000000000000000",
+  "tsla_before": "4700000000000000000",
+  "redeem_tx": "0x93849ff41e7dffe3cce8c3462cfb6eeea69d975f01b89591107f22f031c09faf",
+  "tsla_after": "4800000000000000000",
+  "passed": "2026-11-27T14:01:55Z"
+}

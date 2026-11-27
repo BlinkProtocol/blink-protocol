@@ -3,12 +3,26 @@
 import { useState } from "react";
 import { CONTRACTS, EXPLORERS, NETWORKS, type Net } from "@/lib/contracts";
 import { LIVE } from "@/lib/dests";
+import { ASSETS, posOf } from "@/lib/assets";
 
 const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
+// Tickers shown only once their Base deployment has passed an end-to-end run.
+const TICKS = ASSETS.filter((a) => posOf("base", a.ticker)?.e2e);
+const ZERO = /^0x0+$/;
 
 export function ContractsList() {
   const [net, setNet] = useState<Net>("testnet");
   const [copied, setCopied] = useState<string | null>(null);
+  const [tk, setTk] = useState("TSLA");
+  const pos = posOf("base", tk);
+  // perTicker rows: swap TSLA's addresses/labels for the selected ticker's (testnet only; mainnet stays per the table).
+  const view = (c: (typeof CONTRACTS)[number]) => {
+    if (!c.perTicker || tk === "TSLA" || net !== "testnet" || !pos) return c;
+    const addr = (c.name.startsWith("bv") ? pos.vault : c.name.startsWith("b") ? pos.receipt : pos.market) as `0x${string}`;
+    const sw = (x: string) => x.replaceAll("TSLA", tk);
+    const tok = ASSETS.find((x) => x.ticker === tk)?.token ?? tk; // tANT stand-in on testnet
+    return { ...c, name: sw(c.name), role: sw(c.role.replace("for TSLA locked", `for ${tok} locked`)), address: { ...c.address, testnet: ZERO.test(addr) ? null : addr } };
+  };
 
   const copy = async (a: string) => {
     try {
@@ -42,7 +56,15 @@ export function ContractsList() {
               <span className="text-xs text-moss">{NETWORKS[net][chain]}</span>
             </div>
             <ul>
-              {CONTRACTS.filter((c) => c.chain === chain).map((c) => {
+              {chain === "base" && net === "testnet" && TICKS.length > 1 && (
+                <li className="flex flex-wrap gap-1.5 border-b border-rule py-3" role="radiogroup" aria-label="Ticker">
+                  {TICKS.map((t) => (
+                    <button key={t.ticker} role="radio" aria-checked={tk === t.ticker} onClick={() => setTk(t.ticker)}
+                      className={`border px-2 py-0.5 font-mono text-xs ${tk === t.ticker ? "border-copper text-copper" : "border-rule text-moss hover:text-cream"}`}>{t.ticker}</button>
+                  ))}
+                </li>
+              )}
+              {CONTRACTS.filter((c) => c.chain === chain).map(view).map((c) => {
                 const a = c.address[net];
                 return (
                   <li key={c.name} className="grid grid-cols-[1fr_auto] items-start gap-4 border-b border-rule py-4">

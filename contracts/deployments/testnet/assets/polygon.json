@@ -1,0 +1,9 @@
+{
+  "TSLA": {
+    "receipt": "0x4854f35a8dd1c3e0b582d013b99682e2eb558479",
+    "vault": "0x88a82cc170151bda35e51d9b8064cb6d6b9de0b1",
+    "priceRelay": "0x52d182e2c8a53e74e36760d3da0391fa4e4e0ee7",
+    "creditMarket": "0xccebb599a233636158327d7338e81a8efd3267a0",
+    "deployBlock": 53925714
+  }
+}

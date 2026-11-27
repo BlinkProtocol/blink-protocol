@@ -13,6 +13,8 @@ type Mode = "collateral" | "borrow" | "repay";
 
 export default function Borrow() {
   const d = useDest();
+  const T = d.asset.token;
+  const R = d.asset.ticker;
   const BASE = d.id as ChainId;
   const s = useBlinkState(d);
   const [mode, setMode] = useState<Mode>("borrow");
@@ -21,8 +23,9 @@ export default function Borrow() {
   const [err, setErr] = useState<string | null>(null);
   const [last, setLast] = useState<string | null>(null);
 
-  const head = <PageHead k="Borrow · BlinkCreditMarket · testnet" title="Borrow USDC against your receipt." sub="Each ticker is its own isolated market. Post bvTSLA as collateral, borrow test USDC, repay any time (repay is never blocked)." />;
+  const head = <PageHead k="Borrow · BlinkCreditMarket · testnet" title="Borrow USDC against your receipt." sub={`Each ticker is its own isolated market. Post bv${R} as collateral, borrow test USDC, repay any time (repay is never blocked).`} />;
   if (!s.address) return <>{head}<NeedWallet /></>;
+  if (/^0x0+$/.test(d.market)) return <>{head}<p className="border border-rule p-6 text-sm text-moss">No {R} credit market on {d.label} yet. Deposits and redeems work; borrowing against bv{R} opens here once its market is deployed.</p></>;
 
   const debt = Number(s.debt ?? BigInt(0)) / 1e6;
   const collAssets = Number(sharesToAssets(s.collateral) ?? BigInt(0)) / 1e18;
@@ -39,7 +42,7 @@ export default function Borrow() {
 
   const errMsg =
     n <= 0 ? "Enter an amount"
-    : mode === "collateral" && n > walletAssets ? "More bvTSLA than in your wallet"
+    : mode === "collateral" && n > walletAssets ? `More bv${R} than in your wallet`
     : mode === "borrow" && s.borrowOk === false ? `Borrow paused · ${s.borrowReason}`
     : mode === "borrow" && n > room ? "Above borrow limit"
     : mode === "borrow" && n > cash ? "Market has less USDC than that"
@@ -55,8 +58,8 @@ export default function Borrow() {
         const shares = n >= walletAssets ? walletShares : parseUnits(v, DEC.shares);
         await run(BASE, () => writeContract(config, { address: d.vault, abi: vaultAbi, functionName: "approve", args: [d.market, shares], chainId: BASE }));
         hash = (await run(BASE, () => writeContract(config, { address: d.market, abi: marketAbi, functionName: "depositCollateral", args: [shares], chainId: BASE }))).transactionHash;
-        logAct({ label: `Post ${v} bvTSLA as collateral`, chainId: BASE, hash });
-        showTx({ title: `${v} bvTSLA posted`, detail: `${d.label} · BlinkCreditMarket collateral`, chainId: BASE, hash });
+        logAct({ label: `Post ${v} bv${R} as collateral`, chainId: BASE, hash });
+        showTx({ title: `${v} bv${R} posted`, detail: `${d.label} · BlinkCreditMarket collateral`, chainId: BASE, hash });
       } else if (mode === "borrow") {
         hash = (await run(BASE, () => writeContract(config, { address: d.market, abi: marketAbi, functionName: "borrow", args: [parseUnits(v, 6)], chainId: BASE }))).transactionHash;
         logAct({ label: `Borrow ${v} USDC`, chainId: BASE, hash });
@@ -84,18 +87,18 @@ export default function Borrow() {
       <DestPicker />
       <div className="grid gap-10 lg:grid-cols-[1fr_1.1fr]">
         <div className="space-y-6">
-          <div className="mb-3 font-mono text-[11px] uppercase tracking-[0.2em] text-moss">bvTSLA / USDC market · {d.label}</div>
+          <div className="mb-3 font-mono text-[11px] uppercase tracking-[0.2em] text-moss">bv{R} / USDC market · {d.label}</div>
           <dl className="grid grid-cols-1 gap-px border border-rule bg-rule text-sm min-[420px]:grid-cols-2">
             {[
-              ["Relayed TSLA price", s.price ? usd(s.price) : "—"],
+              [`Relayed ${T} price`, s.price ? usd(s.price) : "—"],
               ["Price gate", s.borrowOk === undefined ? "—" : s.borrowOk ? "Open" : s.borrowReason ?? "Closed"],
               ["Max LTV", `${(s.ltvBps ?? 3500) / 100}%`],
               ["Liquidation at", `${(s.liqBps ?? 5000) / 100}%`],
-              ["Your collateral", `${collAssets.toLocaleString("en-US", { maximumFractionDigits: 4 })} bvTSLA · ${usd(collUsd)}`],
+              ["Your collateral", `${collAssets.toLocaleString("en-US", { maximumFractionDigits: 4 })} bv${R} · ${usd(collUsd)}`],
               ["Your debt", `${usd(debt)} USDC`],
               ["Available to you", usd(room)],
               ["Market liquidity", usd(cash)],
-              ["bvTSLA in wallet", walletAssets.toLocaleString("en-US", { maximumFractionDigits: 4 })],
+              [`bv${R} in wallet`, walletAssets.toLocaleString("en-US", { maximumFractionDigits: 4 })],
               ["USDC in wallet", fmt(s.usdc, 6, 2)],
             ].map(([a, b]) => (
               <div key={a} className="bg-forest p-4"><dt className="text-sage">{a}</dt><dd className="mt-1 text-cream-hi">{b}</dd></div>
@@ -112,7 +115,7 @@ export default function Borrow() {
           <div className="p-6">
             <div className="flex border border-rule focus-within:border-copper">
               <input inputMode="decimal" placeholder="0" value={v} onChange={(e) => setV(e.target.value.replace(/[^0-9.]/g, ""))} className="w-full bg-transparent px-4 py-4 font-serif text-3xl text-cream-hi outline-none placeholder:text-rule-strong" />
-              <span className="flex items-center px-4 text-sm text-sage">{mode === "collateral" ? "bvTSLA" : "USDC"}</span>
+              <span className="flex items-center px-4 text-sm text-sage">{mode === "collateral" ? `bv${R}` : "USDC"}</span>
             </div>
             <div className="mt-3 flex gap-2">
               {[0.25, 0.5, 1].map((f) => (
@@ -122,10 +125,10 @@ export default function Borrow() {
             <Health h={h} />
             <dl className="mt-6 space-y-2 text-sm">
               <div className="flex justify-between"><dt className="text-sage">Debt after</dt><dd className="text-cream-hi">{usd(nextDebt)}</dd></div>
-              <div className="flex justify-between"><dt className="text-sage">Liquidation price · TSLA</dt><dd className="text-cream-hi">{nextDebt > 0 && nextColl > 0 ? usd(nextDebt / (liq * (nextColl / (s.price || 1)))) : "—"}</dd></div>
+              <div className="flex justify-between"><dt className="text-sage">Liquidation price · {T}</dt><dd className="text-cream-hi">{nextDebt > 0 && nextColl > 0 ? usd(nextDebt / (liq * (nextColl / (s.price || 1)))) : "—"}</dd></div>
             </dl>
             <button disabled={!!errMsg || busy} onClick={go} className="mt-6 w-full bg-cream py-4 text-sm font-medium text-forest hover:bg-copper disabled:cursor-not-allowed disabled:bg-rule disabled:text-moss">
-              {busy ? "Check wallet…" : errMsg ?? (mode === "collateral" ? `Post ${v} bvTSLA` : `${mode === "borrow" ? "Borrow" : "Repay"} ${usd(n)}`)}
+              {busy ? "Check wallet…" : errMsg ?? (mode === "collateral" ? `Post ${v} bv${R}` : `${mode === "borrow" ? "Borrow" : "Repay"} ${usd(n)}`)}
             </button>
             {mode !== "borrow" && <p className="mt-3 text-xs text-moss">Two signatures: approve, then {mode === "collateral" ? "post" : "repay"}.</p>}
             {err && <div className="mt-4 break-words border border-rust/50 px-4 py-3 font-mono text-xs text-rust">{err}</div>}

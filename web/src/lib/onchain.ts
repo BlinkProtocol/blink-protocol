@@ -8,6 +8,7 @@ import { getConnection, switchChain, waitForTransactionReceipt } from "wagmi/act
 import { marketAbi, relayAbi, vaultAbi } from "./abi";
 import { config, RH, type ChainId } from "./wagmi";
 import { DEFAULT_DEST, DESTS, destByName, destById, type Dest } from "./dests";
+import { assetBy, assetsOn, DEFAULT_ASSET, posOf, useAssetTicker, type Asset } from "./assets";
 
 // Robinhood Chain side (source). Per-destination addresses live in ./dests; adapter..usdc below are Base Sepolia (canary).
 // Source of truth: contracts/deployments.testnet.txt
@@ -38,8 +39,21 @@ export function setDest(name: string) {
   try { localStorage.setItem(DKEY, name); } catch {}
   dsubs.forEach((f) => f());
 }
-/** Currently selected destination (falls back to Base). Only Live chains are selectable for actions. */
-export function useDest(): Dest {
+export type AssetDest = Dest & { asset: Asset };
+/** `d` with receipt / vault / relay / market swapped to `ticker`'s contracts on that chain (TSLA when not deployed there). */
+export function withAsset(d: Dest, ticker: string): AssetDest {
+  const p = posOf(d.key, ticker);
+  const a = p ? assetBy(ticker) : undefined;
+  if (!p || !a) return { ...d, asset: DEFAULT_ASSET };
+  return { ...d, asset: a, receipt: p.receipt as `0x${string}`, vault: p.vault as `0x${string}`, relay: p.relay as `0x${string}`, market: p.market as `0x${string}` };
+}
+/** Selected destination + selected ticker (falls back to Base / TSLA). Only Live chains are selectable for actions. */
+export function useDest(): AssetDest {
+  const t = useAssetTicker();
+  return withAsset(useChain(), t || DEFAULT_ASSET.ticker);
+}
+export { assetsOn };
+function useChain(): Dest {
   const name = useSyncExternalStore(
     (f) => { dsubs.add(f); return () => dsubs.delete(f); },
     () => { if (destName === null) { try { destName = localStorage.getItem(DKEY) ?? ""; } catch { destName = ""; } } return destName; },
@@ -51,7 +65,8 @@ export function useDest(): Dest {
 export { DESTS };
 
 export const FAUCETS = [
-  { l: "TSLA + ETH on Robinhood Chain", h: "https://faucet.testnet.chain.robinhood.com", d: "Official faucet. 0.01 ETH and 5 stock tokens every 24 h." },
+  { l: "Stock tokens + ETH on Robinhood Chain", h: "https://faucet.testnet.chain.robinhood.com", d: "Official faucet. 0.01 ETH and test stock tokens (TSLA, AMZN, PLTR, NFLX, AMD) every 24 h." },
+  { l: "tANT on Robinhood Chain", h: "/app#tant", d: "Blink testnet stand-in for ANT, not a Robinhood token. Claim 5 per day from the Deposit page." },
   { l: "ETH on Base Sepolia", h: "https://console.optimism.io/faucet", d: "Pays the gas on Base." },
   { l: "ETH on Arbitrum Sepolia", h: "https://faucets.chain.link/arbitrum-sepolia", d: "Pays the gas on Arbitrum." },
   { l: "ETH on Ethereum Sepolia", h: "https://faucets.chain.link/sepolia", d: "Pays the gas on Ethereum." },
@@ -88,15 +103,15 @@ export const fmt = (v: bigint | undefined, d: number, p = 4) =>
 export const usd = (n: number) => "$" + n.toLocaleString("en-US", { maximumFractionDigits: 2 });
 
 /** Everything the app screens need for the connected wallet, refreshed every 10 s. */
-export function useBlinkState(d: Dest = DEFAULT_DEST) {
+export function useBlinkState(d: AssetDest = withAsset(DEFAULT_DEST, DEFAULT_ASSET.ticker)) {
   const D = d.id as ChainId;
   const { address } = useConnection();
   const u = address ?? zeroAddress;
   // one query per chain so a slow chain never blocks the other
   const rh = useReadContracts({
     contracts: [
-      { address: A.tsla, abi: erc20Abi, functionName: "balanceOf", args: [u], chainId: RH },
-      { address: A.tsla, abi: erc20Abi, functionName: "allowance", args: [u, A.sender], chainId: RH },
+      { address: d.asset.rh, abi: erc20Abi, functionName: "balanceOf", args: [u], chainId: RH },
+      { address: d.asset.rh, abi: erc20Abi, functionName: "allowance", args: [u, A.sender], chainId: RH },
     ],
     query: { refetchInterval: 10_000, enabled: !!address },
   });
@@ -151,7 +166,7 @@ export function useBlinkState(d: Dest = DEFAULT_DEST) {
     ethBase: ethBase.data?.value,
   };
 }
-/** bvTSLA shares -> bTSLA assets (vault has a 3-decimal offset and no yield yet, so 1000 shares = 1 asset unit). */
+/** bv<T> shares -> b<T> assets (vault has a 3-decimal offset and no yield yet, so 1000 shares = 1 asset unit). */
 export const sharesToAssets = (s: bigint | undefined) => (s === undefined ? undefined : s / BigInt(1000));
 
 // ---------------- activity log (real tx hashes, kept in this browser) ----------------

@@ -5,6 +5,14 @@ import { connection } from "next/server";
 import { createPublicClient, http, parseEventLogs } from "viem";
 import { LIVE, destById, type Dest } from "@/lib/dests";
 import { adapterAbi, marketAbi } from "@/lib/abi";
+import { ASSET_META, POS } from "@/lib/assets.gen";
+
+// Every Blink token/contract address -> ticker, so one feed covers all tickers. tANT-style stand-ins show as tTICKER.
+const TK = new Map<string, string>();
+for (const a of ASSET_META) TK.set(a.rh.toLowerCase(), a.official ? a.ticker : `t${a.ticker}`);
+for (const c of Object.values(POS)) for (const [t, p] of Object.entries(c)) for (const x of [p.receipt, p.vault, p.market]) if (x) TK.set(x.toLowerCase(), t);
+const tkOf = (a?: string) => (a && TK.get(a.toLowerCase())) || "TSLA";
+const marketsOf = (d: Dest) => [...new Set([d.market, ...Object.values(POS[d.key] ?? {}).map((p) => p.market).filter(Boolean)])] as `0x${string}`[];
 
 const RH_EXPLORER = process.env.RH_EXPLORER_API || "https://explorer.testnet.chain.robinhood.com";
 // Blockscout API where it answers server-side; other Live chains (Arbitrum Blockscout sits behind a bot wall) are scanned over RPC from their deploy block.
@@ -15,25 +23,25 @@ const SOURCES = [
   { chainId: 46630, api: RH_EXPLORER, address: "0xE5750Aa2a0Aa3a54C28f327f80250DC3cF1a0d24" }, // BlinkSender (MessageSent: corrId -> messageId)
   ...LIVE.filter((d) => BLOCKSCOUT[d.id]).flatMap((d) => [
     { chainId: d.id, api: BLOCKSCOUT[d.id], address: d.adapter }, // BlinkAdapter
-    { chainId: d.id, api: BLOCKSCOUT[d.id], address: d.market }, // BlinkCreditMarket TSLA
+    ...marketsOf(d).map((m) => ({ chainId: d.id, api: BLOCKSCOUT[d.id], address: m })), // BlinkCreditMarket, one per ticker
   ]),
 ];
 
 // event -> which param identifies the user, and how to describe it
 // ref links the two legs of one cross-chain flow: corrId for deposits, messageId for redeems.
-const KINDS: Record<string, { user: string; label: (p: Record<string, string>) => string; msg?: string; ref?: string }> = {
-  Locked: { user: "user", label: (p) => `Deposit ${tok(p.amount)} TSLA · locked`, ref: "corrId" },
-  Released: { user: "to", label: (p) => `${tok(p.amount)} TSLA released to wallet`, msg: "messageId", ref: "messageId" },
-  ReleaseQueued: { user: "to", label: (p) => `${tok(p.amount)} TSLA release queued · issuer pause`, msg: "messageId" },
-  OneClickCompleted: { user: "beneficiary", label: (p) => `Delivered · ${shares(p.shares)} bvTSLA`, msg: "messageId", ref: "corrId" },
-  RedeemSent: { user: "user", label: (p) => `Redeem ${tok(p.amount)} bTSLA · sent home`, msg: "messageId", ref: "messageId" },
-  MessageRefunded: { user: "to", label: (p) => `Refund ${tok(p.amount)} TSLA sent home`, msg: "messageId" },
-  CollateralDeposited: { user: "user", label: (p) => `Posted ${shares(p.shares)} bvTSLA as collateral` },
-  CollateralWithdrawn: { user: "user", label: (p) => `Withdrew ${shares(p.shares)} bvTSLA collateral` },
-  Borrowed: { user: "user", label: (p) => `Borrowed ${usdc(p.usdc)} USDC` },
+const KINDS: Record<string, { user: string; label: (p: Record<string, string>, t: string) => string; msg?: string; ref?: string }> = {
+  Locked: { user: "user", label: (p, t) => `Deposit ${tok(p.amount)} ${t} · locked`, ref: "corrId" },
+  Released: { user: "to", label: (p, t) => `${tok(p.amount)} ${t} released to wallet`, msg: "messageId", ref: "messageId" },
+  ReleaseQueued: { user: "to", label: (p, t) => `${tok(p.amount)} ${t} release queued · issuer pause`, msg: "messageId" },
+  OneClickCompleted: { user: "beneficiary", label: (p, t) => `Delivered · ${shares(p.shares)} bv${t}`, msg: "messageId", ref: "corrId" },
+  RedeemSent: { user: "user", label: (p, t) => `Redeem ${tok(p.amount)} b${t} · sent home`, msg: "messageId", ref: "messageId" },
+  MessageRefunded: { user: "to", label: (p, t) => `Refund ${tok(p.amount)} ${t} sent home`, msg: "messageId" },
+  CollateralDeposited: { user: "user", label: (p, t) => `Posted ${shares(p.shares)} bv${t} as collateral` },
+  CollateralWithdrawn: { user: "user", label: (p, t) => `Withdrew ${shares(p.shares)} bv${t} collateral` },
+  Borrowed: { user: "user", label: (p, t) => `Borrowed ${usdc(p.usdc)} USDC · bv${t} market` },
   Repaid: { user: "user", label: (p) => `Repaid ${usdc(p.usdc)} USDC` },
   Liquidated: { user: "user", label: (p) => `Liquidated · ${usdc(p.repayUsdc)} USDC repaid` },
-  Supplied: { user: "lender", label: (p) => `Supplied ${usdc(p.usdc)} USDC to the market` },
+  Supplied: { user: "lender", label: (p, t) => `Supplied ${usdc(p.usdc)} USDC to the bv${t} market` },
   Withdrawn: { user: "lender", label: (p) => `Withdrew ${usdc(p.usdc)} USDC from the market` },
 };
 const n = (v: string, d: number, p = 4) => (Number(BigInt(v) / BigInt(10) ** BigInt(Math.max(0, d - 6))) / 1e6).toLocaleString("en-US", { maximumFractionDigits: p });
@@ -52,6 +60,8 @@ async function pull(s: (typeof SOURCES)[number]): Promise<Raw[]> {
   if (!r.ok) throw new Error(`${s.chainId} ${r.status}`);
   const j = (await r.json()) as { items: Log[] };
   const out: Raw[] = [];
+  // OneClickCompleted carries no token; VaultDeposited in the same tx names the vault
+  const vaultOf = new Map(j.items.filter((l) => l.decoded?.method_call.startsWith("VaultDeposited")).map((l) => [l.transaction_hash, l.decoded!.parameters.find((x) => x.name === "vault")?.value]));
   for (const l of j.items) {
     const name = l.decoded?.method_call.split("(")[0];
     if (l.topics[0] === MESSAGE_SENT && l.topics[1] && l.topics[2]) {
@@ -61,7 +71,8 @@ async function pull(s: (typeof SOURCES)[number]): Promise<Raw[]> {
     const k = name && KINDS[name];
     if (!k || !l.decoded) continue;
     const p = Object.fromEntries(l.decoded.parameters.map((x) => [x.name, x.value]));
-    out.push({ kind: name, label: k.label(p), chainId: s.chainId, hash: l.transaction_hash, msg: k.msg ? p[k.msg] : undefined, ref: k.ref ? p[k.ref] : undefined, at: l.block_timestamp ? Date.parse(l.block_timestamp) : 0, user: (p[k.user] || "").toLowerCase() });
+    const t = tkOf(p.officialToken || p.vault || vaultOf.get(l.transaction_hash) || (s.address !== SOURCES[0].address && s.address !== SOURCES[1].address ? s.address : undefined));
+    out.push({ kind: name, label: k.label(p, t), chainId: s.chainId, hash: l.transaction_hash, msg: k.msg ? p[k.msg] : undefined, ref: k.ref ? p[k.ref] : undefined, at: l.block_timestamp ? Date.parse(l.block_timestamp) : 0, user: (p[k.user] || "").toLowerCase() });
   }
   return out;
 }
@@ -69,7 +80,7 @@ async function pull(s: (typeof SOURCES)[number]): Promise<Raw[]> {
 const EV = [...adapterAbi, ...marketAbi];
 async function pullRpc(d: Dest): Promise<Raw[]> {
   const c = createPublicClient({ transport: http(d.rpc, { timeout: 15_000 }) });
-  const address = [d.adapter, d.market];
+  const address = [d.adapter, ...marketsOf(d)];
   let logs;
   if (!d.logRange)
     // one address per call: Arbitrum's RPC caps multi-address queries at 100k blocks, single-address ones are uncapped
@@ -88,11 +99,13 @@ async function pullRpc(d: Dest): Promise<Raw[]> {
   const ts = new Map<bigint, number>();
   await Promise.all([...new Set(ev.map((l) => l.blockNumber))].map(async (b) => ts.set(b, Number((await c.getBlock({ blockNumber: b })).timestamp) * 1000)));
   const out: Raw[] = [];
+  const vaultOf = new Map(ev.filter((l) => l.eventName === "VaultDeposited").map((l) => [l.transactionHash, String((l.args as { vault?: string }).vault)]));
   for (const l of ev) {
     const k = KINDS[l.eventName];
     if (!k) continue;
     const p = Object.fromEntries(Object.entries(l.args as Record<string, unknown>).map(([a, v]) => [a, String(v)]));
-    out.push({ kind: l.eventName, label: k.label(p), chainId: d.id, hash: l.transactionHash, msg: k.msg ? p[k.msg] : undefined, ref: k.ref ? p[k.ref] : undefined, at: ts.get(l.blockNumber) ?? 0, user: (p[k.user] || "").toLowerCase() });
+    const t = tkOf(p.vault || vaultOf.get(l.transactionHash) || (l.address.toLowerCase() !== d.adapter.toLowerCase() ? l.address : undefined));
+    out.push({ kind: l.eventName, label: k.label(p, t), chainId: d.id, hash: l.transactionHash, msg: k.msg ? p[k.msg] : undefined, ref: k.ref ? p[k.ref] : undefined, at: ts.get(l.blockNumber) ?? 0, user: (p[k.user] || "").toLowerCase() });
   }
   return out;
 }

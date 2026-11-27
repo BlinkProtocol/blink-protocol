@@ -10,28 +10,32 @@ import { lockboxAbi } from "@/lib/abi";
 import { A } from "@/lib/onchain";
 import { RH } from "@/lib/wagmi";
 import { LIVE } from "@/lib/dests";
+import { ASSETS, posOf, type Asset } from "@/lib/assets";
 
-const SOON = ["AMZN", "PLTR", "NFLX"];
 const f = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 4 });
 const num = (v: unknown) => (typeof v === "bigint" ? Number(v) / 1e18 : undefined);
 
-/** Live reserves: BlinkLockbox counters on Robinhood Chain vs bTSLA supply summed over every Live destination. Needs WagmiProvider above. */
-export function ReservesTable() {
+// A ticker is listed once it has a two-way pass on any Live chain; the rest stay "Coming soon".
+const liveOn = (a: Asset) => LIVE.filter((d) => posOf(d.key, a.ticker)?.e2e === "two-way");
+const ON = ASSETS.filter((a) => liveOn(a).length > 0);
+const SOON = ASSETS.filter((a) => liveOn(a).length === 0);
+
+function Row({ a, open, onToggle }: { a: Asset; open: boolean; onToggle: () => void }) {
+  const dests = LIVE.filter((d) => posOf(d.key, a.ticker));
   const q = useReadContracts({
     contracts: [
-      { address: A.lockbox, abi: lockboxAbi, functionName: "locked", args: [A.tsla], chainId: RH },
-      { address: A.lockbox, abi: lockboxAbi, functionName: "outstanding", args: [A.tsla], chainId: RH },
-      { address: A.lockbox, abi: lockboxAbi, functionName: "inFlight", args: [A.tsla], chainId: RH },
-      { address: A.lockbox, abi: lockboxAbi, functionName: "isSolvent", args: [A.tsla], chainId: RH },
-      { address: A.tsla, abi: erc20Abi, functionName: "balanceOf", args: [A.lockbox], chainId: RH },
+      { address: A.lockbox, abi: lockboxAbi, functionName: "locked", args: [a.rh], chainId: RH },
+      { address: A.lockbox, abi: lockboxAbi, functionName: "outstanding", args: [a.rh], chainId: RH },
+      { address: A.lockbox, abi: lockboxAbi, functionName: "inFlight", args: [a.rh], chainId: RH },
+      { address: A.lockbox, abi: lockboxAbi, functionName: "isSolvent", args: [a.rh], chainId: RH },
+      { address: a.rh, abi: erc20Abi, functionName: "balanceOf", args: [A.lockbox], chainId: RH },
     ],
     query: { refetchInterval: 15_000 },
   });
   const supply = useReadContracts({
-    contracts: LIVE.map((d) => ({ address: d.receipt, abi: erc20Abi, functionName: "totalSupply" as const, chainId: d.id as typeof RH })),
-    query: { refetchInterval: 15_000 },
+    contracts: dests.map((d) => ({ address: posOf(d.key, a.ticker)!.receipt as `0x${string}`, abi: erc20Abi, functionName: "totalSupply" as const, chainId: d.id as typeof RH })),
+    query: { refetchInterval: 15_000, enabled: open },
   });
-  const [open, setOpen] = useState(true);
   const d = q.data;
   const locked = num(d?.[0]?.result), out = num(d?.[1]?.result), flight = num(d?.[2]?.result), bal = num(d?.[4]?.result);
   const solvent = d?.[3]?.result as boolean | undefined;
@@ -44,26 +48,17 @@ export function ReservesTable() {
   const status = !ready ? (q.isError ? "RPC unreachable" : "Reading…") : solvent ? "Backed" : "Shortfall";
 
   return (
-    <div className="border border-rule">
-      <div className="grid grid-cols-4 border-b border-rule px-5 py-3 text-xs text-moss">
-        <span>Ticker</span><span className="text-right">Locked</span><span className="text-right">Receipts</span><span className="text-right">Status</span>
-      </div>
-      <button onClick={() => setOpen((o) => !o)} className="relative grid w-full grid-cols-4 border-b border-rule px-5 py-4 text-left text-sm">
+    <>
+      <button onClick={onToggle} className="relative grid w-full grid-cols-4 border-b border-rule px-5 py-4 text-left text-sm">
         {open && <motion.span layoutId="rsel" className="absolute inset-0 border-l-2 border-copper bg-forest-2" />}
-        <span className="relative font-serif text-lg text-cream-hi">TSLA</span>
+        <span className="relative font-serif text-lg text-cream-hi">{a.token}{!a.official && <span className="ml-2 align-middle font-mono text-[10px] uppercase tracking-widest text-moss">stand-in</span>}</span>
         <span className="relative text-right tabular-nums text-sage">{ready ? <Scramble text={f(locked!)} /> : "—"}</span>
         <span className="relative text-right tabular-nums text-sage">{ready ? <Scramble text={f(out! + flight!)} delay={200} /> : "—"}</span>
         <span className={`relative text-right ${status === "Shortfall" ? "text-rust" : "text-copper"}`}>{status}</span>
       </button>
-      {SOON.map((t) => (
-        <div key={t} className="grid grid-cols-4 border-b border-rule px-5 py-4 text-sm opacity-50">
-          <span className="font-serif text-lg text-cream-hi">{t}</span><span className="text-right text-moss">—</span><span className="text-right text-moss">—</span>
-          <span className="text-right font-mono text-[10px] uppercase tracking-widest text-moss">Coming soon</span>
-        </div>
-      ))}
       {open && (
-        <div className="p-5">
-          <div className="flex justify-between gap-4 text-xs text-moss"><span>TSLA · locked in BlinkLockbox on Robinhood Chain</span><span className="font-mono text-cream">{ready ? f(locked!) : "—"}</span></div>
+        <div className="border-b border-rule p-5">
+          <div className="flex justify-between gap-4 text-xs text-moss"><span>{a.token} · locked in BlinkLockbox on Robinhood Chain</span><span className="font-mono text-cream">{ready ? f(locked!) : "—"}</span></div>
           <div className="relative mt-2 h-3 w-full bg-rule">
             <motion.div className="absolute inset-y-0 left-0 bg-sage" animate={{ width: `${pctOut}%` }} transition={{ type: "spring", stiffness: 120, damping: 20 }} />
             <motion.div className="absolute inset-y-0 bg-copper" animate={{ left: `${pctOut}%`, width: `${pctFl}%` }} transition={{ type: "spring", stiffness: 120, damping: 20 }} />
@@ -76,15 +71,37 @@ export function ReservesTable() {
           <dl className="mt-5 grid grid-cols-1 gap-px border border-rule bg-rule text-xs sm:grid-cols-3">
             {[
               ["Lockbox token balance", bal === undefined ? "—" : f(bal)],
-              [LIVE.length > 1 ? `bTSLA supply · ${LIVE.length} chains` : `bTSLA supply on ${LIVE[0].name}`, minted === undefined ? "—" : f(minted)],
+              [dests.length > 1 ? `b${a.ticker} supply · ${dests.length} chains` : `b${a.ticker} supply on ${dests[0]?.name ?? "—"}`, minted === undefined ? "—" : f(minted)],
               ["isSolvent()", solvent === undefined ? "—" : String(solvent)],
-            ].map(([a, b]) => (
-              <div key={a} className="bg-forest px-4 py-3"><dt className="text-moss">{a}</dt><dd className="mt-1 font-mono text-cream-hi">{b}</dd></div>
+            ].map(([k, v]) => (
+              <div key={k} className="bg-forest px-4 py-3"><dt className="text-moss">{k}</dt><dd className="mt-1 font-mono text-cream-hi">{v}</dd></div>
             ))}
           </dl>
-          <p className="mt-3 text-xs text-moss">Live from Robinhood Chain Testnet and {LIVE.map((d) => d.label).join(", ")} · refreshes every 15 s.</p>
+          <p className="mt-3 text-xs text-moss">
+            Live from Robinhood Chain Testnet and {dests.map((x) => x.label).join(", ")} · refreshes every 15 s.
+            {!a.official && ` ${a.token} is a Blink testnet stand-in for ${a.ticker} (${a.name}), not a Robinhood token.`}
+          </p>
         </div>
       )}
+    </>
+  );
+}
+
+/** Live reserves per ticker: BlinkLockbox counters on Robinhood Chain vs bTICKER supply summed over its Live destinations. Needs WagmiProvider above. */
+export function ReservesTable() {
+  const [open, setOpen] = useState<string | null>(ON[0]?.ticker ?? null);
+  return (
+    <div className="border border-rule">
+      <div className="grid grid-cols-4 border-b border-rule px-5 py-3 text-xs text-moss">
+        <span>Ticker</span><span className="text-right">Locked</span><span className="text-right">Receipts</span><span className="text-right">Status</span>
+      </div>
+      {ON.map((a) => <Row key={a.ticker} a={a} open={open === a.ticker} onToggle={() => setOpen((o) => (o === a.ticker ? null : a.ticker))} />)}
+      {SOON.map((a) => (
+        <div key={a.ticker} className="grid grid-cols-4 border-b border-rule px-5 py-4 text-sm opacity-50 last:border-b-0">
+          <span className="font-serif text-lg text-cream-hi">{a.token}</span><span className="text-right text-moss">—</span><span className="text-right text-moss">—</span>
+          <span className="text-right font-mono text-[10px] uppercase tracking-widest text-moss">Coming soon</span>
+        </div>
+      ))}
     </div>
   );
 }

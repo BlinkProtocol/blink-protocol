@@ -11,6 +11,8 @@ import { ccipUrl, chainName, fmt, logAct, reason, run, sharesToAssets, txUrl, us
 
 export default function Portfolio() {
   const d = useDest();
+  const T = d.asset.token;
+  const R = d.asset.ticker;
   const BASE = d.id as ChainId;
   const s = useBlinkState(d);
   const local = useActivity();
@@ -41,7 +43,7 @@ export default function Portfolio() {
       if (sh > BigInt(0)) await run(BASE, () => writeContract(config, { address: d.vault, abi: vaultAbi, functionName: "redeem", args: [sh, me, me], chainId: BASE }));
       const b = await readContract(config, { address: d.receipt, abi: receiptAbi, functionName: "balanceOf", args: [me], chainId: BASE });
       if (b === BigInt(0)) throw new Error("Nothing to redeem");
-      setBusy("Approving bTSLA");
+      setBusy(`Approving b${R}`);
       await run(BASE, () => writeContract(config, { address: d.receipt, abi: receiptAbi, functionName: "approve", args: [d.adapter, b], chainId: BASE }));
       setBusy("Sending home");
       const fee = await readContract(config, { address: d.adapter, abi: adapterAbi, functionName: "quoteRedeem", args: [d.vault, b, me], chainId: BASE });
@@ -51,9 +53,9 @@ export default function Portfolio() {
       for (const l of rc.logs) {
         try { const e = decodeEventLog({ abi: adapterAbi, data: l.data, topics: l.topics }); if (e.eventName === "RedeemSent") msg = e.args.messageId; } catch {}
       }
-      logAct({ label: `Redeem ${fmt(b, 18)} bTSLA to Robinhood Chain`, chainId: BASE, hash: rc.transactionHash, msg: msg ?? undefined });
+      logAct({ label: `Redeem ${fmt(b, 18)} b${R} to Robinhood Chain`, chainId: BASE, hash: rc.transactionHash, msg: msg ?? undefined });
       setOut({ hash: rc.transactionHash, msg }); s.refetch();
-      showTx({ title: `${fmt(b, 18)} bTSLA redeemed`, detail: `${d.label} · burned → CCIP to Robinhood Chain`, chainId: BASE, hash: rc.transactionHash, msg: msg ?? undefined, note: "TSLA is released to your wallet on Robinhood Chain when CCIP delivers (~15–25 min on testnet)." });
+      showTx({ title: `${fmt(b, 18)} b${R} redeemed`, detail: `${d.label} · burned → CCIP to Robinhood Chain`, chainId: BASE, hash: rc.transactionHash, msg: msg ?? undefined, note: `${T} is released to your wallet on Robinhood Chain when CCIP delivers (~15–25 min on testnet).` });
     } catch (e) {
       setErr(reason(e));
     } finally {
@@ -67,10 +69,10 @@ export default function Portfolio() {
       <DestPicker />
       <div className="grid grid-cols-2 gap-px border border-rule bg-rule sm:grid-cols-4">
         {[
-          ["bvTSLA held", total.toLocaleString("en-US", { maximumFractionDigits: 4 })],
+          [`bv${R} held`, total.toLocaleString("en-US", { maximumFractionDigits: 4 })],
           ["Value at relayed price", usd(total * px)],
           ["USDC borrowed", usd(debt)],
-          ["TSLA on Robinhood Chain", fmt(s.tsla, 18)],
+          [`${T} on Robinhood Chain`, fmt(s.tsla, 18)],
         ].map(([a, b]) => (
           <div key={a} className="bg-forest p-4 sm:p-6"><div className="text-sm text-sage">{a}</div><div className="mt-2 font-serif text-3xl text-cream-hi sm:text-4xl">{b}</div></div>
         ))}
@@ -85,14 +87,14 @@ export default function Portfolio() {
             <thead className="text-left text-moss"><tr className="border-b border-rule">{["Receipt", "Chain", "In wallet", "As collateral", "Debt", ""].map((h) => <th key={h} className="px-5 py-3 font-normal">{h}</th>)}</tr></thead>
             <tbody>
               <tr className="hover:bg-forest-2">
-                <td className="px-5 py-4 font-medium text-cream-hi">bvTSLA</td>
+                <td className="px-5 py-4 font-medium text-cream-hi">bv{R}</td>
                 <td className="px-5 py-4 text-cream">{d.label}</td>
                 <td className="px-5 py-4 text-cream">{wallet.toLocaleString("en-US", { maximumFractionDigits: 4 })}</td>
                 <td className="px-5 py-4 text-cream">{coll.toLocaleString("en-US", { maximumFractionDigits: 4 })}</td>
                 <td className="px-5 py-4 text-cream">{usd(debt)}</td>
                 <td className="px-5 py-4 text-right">
                   {debt > 0 ? <a href="/app/borrow" className="link-u text-cream-hi">Repay first</a>
-                    : <button disabled={!!busy} onClick={redeem} className="link-u text-cream-hi disabled:opacity-50">{busy ?? "Redeem to TSLA"}</button>}
+                    : <button disabled={!!busy} onClick={redeem} className="link-u text-cream-hi disabled:opacity-50">{busy ?? `Redeem to ${T}`}</button>}
                 </td>
               </tr>
             </tbody>
@@ -102,7 +104,7 @@ export default function Portfolio() {
       {err && <div className="mt-4 break-words border border-rust/50 px-4 py-3 font-mono text-xs text-rust">{err}</div>}
       {out && (
         <p className="mt-4 text-sm text-sage">
-          Sent. TSLA is released on Robinhood Chain when CCIP delivers (~15–25 min on testnet).{" "}
+          Sent. {T} is released on Robinhood Chain when CCIP delivers (~15–25 min on testnet).{" "}
           <a href={txUrl(BASE, out.hash)} target="_blank" rel="noreferrer" className="link-u text-copper">tx ↗</a>
           {out.msg && <> · <a href={ccipUrl(out.msg)} target="_blank" rel="noreferrer" className="link-u text-copper">CCIP ↗</a></>}
         </p>

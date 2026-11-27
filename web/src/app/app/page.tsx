@@ -4,7 +4,14 @@ import { formatUnits, parseUnits } from "viem";
 import { Faucets, NeedWallet, PageHead } from "@/components/app-shell";
 import { DepositModal } from "@/components/deposit-modal";
 import { CHAINS } from "@/components/chains";
-import { DEC, fmt, setDest, usd, useBlinkState, useDest } from "@/lib/onchain";
+import { parseAbi } from "viem";
+import { writeContract } from "wagmi/actions";
+import { showTx } from "@/components/tx-popup";
+import { ASSETS, setAsset } from "@/lib/assets";
+import { config, RH } from "@/lib/wagmi";
+import { assetsOn, DEC, fmt, logAct, reason, run as runTx, setDest, usd, useBlinkState, useDest } from "@/lib/onchain";
+
+const dripAbi = parseAbi(["function drip()"]);
 
 export default function Deposit() {
   const dest = useDest();
@@ -15,35 +22,61 @@ export default function Deposit() {
   const [open, setOpen] = useState(false);
   const [run, setRun] = useState(0);
   const close = useCallback(() => setOpen(false), []);
+  const T = dest.asset;
+  const t = T.token;
+  const R = T.ticker;
+  const onChain = assetsOn(dest.key);
+  const [dripping, setDripping] = useState(false);
+  const [dripErr, setDripErr] = useState<string | null>(null);
+  async function drip() {
+    setDripping(true); setDripErr(null);
+    try {
+      const rc = await runTx(RH, () => writeContract(config, { address: T.rh, abi: dripAbi, functionName: "drip", chainId: RH }));
+      logAct({ label: `Claimed 5 ${t} (testnet stand-in)`, chainId: RH, hash: rc.transactionHash });
+      showTx({ title: `5 ${t} claimed`, detail: "Robinhood Chain · Blink testnet stand-in, not a Robinhood token", chainId: RH, hash: rc.transactionHash });
+      s.refetch();
+    } catch (e) {
+      setDripErr(reason(e));
+    } finally { setDripping(false); }
+  }
 
   let wei = BigInt(0);
   try { wei = parseUnits(amt || "0", 18); } catch {}
   const n = Number(amt) || 0;
   const live = CHAINS.find((c) => c.name === chain)?.status === "Live";
   const noGas = s.ethRh !== undefined && s.ethRh === BigInt(0);
-  const err = !live ? `${chain} is coming soon` : wei <= BigInt(0) ? "Enter an amount" : s.tsla === undefined ? (s.rhError ? "Robinhood Chain RPC unreachable · retrying" : "Reading balance…") : wei > s.tsla ? "More than your TSLA balance" : noGas ? "No ETH for gas on Robinhood Chain" : null;
+  const err = !live ? `${chain} is coming soon` : wei <= BigInt(0) ? "Enter an amount" : s.tsla === undefined ? (s.rhError ? "Robinhood Chain RPC unreachable · retrying" : "Reading balance…") : wei > s.tsla ? `More than your ${t} balance` : noGas ? "No ETH for gas on Robinhood Chain" : null;
   const ltv = (s.ltvBps ?? 3500) / 10000;
 
   return (
     <>
-      <PageHead k="Deposit · one click · testnet" title="Put a stock token to work." sub="Pick a destination. One signature locks TSLA on Robinhood Chain and lands a vault receipt on the chain you pick. Live contracts, test assets." />
+      <PageHead k="Deposit · one click · testnet" title="Put a stock token to work." sub="Pick a ticker and a destination. One signature locks the stock token on Robinhood Chain and lands a vault receipt on the chain you pick. Live contracts, test assets." />
       {!s.address ? <NeedWallet /> : (
         <div className="grid gap-10 lg:grid-cols-[1.2fr_1fr]">
           <div className="space-y-8">
             <div>
               <Label>Ticker on Robinhood Chain</Label>
-              <div className="grid grid-cols-2 gap-px border border-rule bg-rule sm:grid-cols-4">
-                <div className="bg-forest p-4 outline outline-1 -outline-offset-1 outline-copper">
-                  <div className="font-medium text-cream-hi">TSLA</div>
-                  <div className="text-xs text-moss">Bal {fmt(s.tsla, DEC.tsla)}</div>
-                </div>
-                {["AMZN", "PLTR", "NFLX"].map((t) => (
-                  <div key={t} className="bg-forest p-4 opacity-60">
-                    <div className="font-medium text-cream-hi">{t}</div>
-                    <div className="font-mono text-[10px] uppercase tracking-widest text-sage">Coming soon</div>
-                  </div>
-                ))}
+              <div className="grid grid-cols-2 gap-px border border-rule bg-rule sm:grid-cols-3">
+                {ASSETS.map((a) => {
+                  const on = onChain.some((x) => x.ticker === a.ticker);
+                  const sel = T.ticker === a.ticker;
+                  return (
+                    <button key={a.ticker} disabled={!on} onClick={() => setAsset(a.ticker)} className={`bg-forest p-4 text-left transition-colors ${sel ? "outline outline-1 -outline-offset-1 outline-copper" : on ? "hover:bg-forest-2" : "cursor-not-allowed opacity-60"}`}>
+                      <div className="font-medium text-cream-hi">{a.token} <span className="ml-1 text-xs font-normal text-moss">{a.name}</span></div>
+                      {!on ? <div className="font-mono text-[10px] uppercase tracking-widest text-sage">Soon on {dest.name}</div>
+                        : sel ? <div className="text-xs text-moss">Bal {fmt(s.tsla, DEC.tsla)}</div>
+                        : <div className="text-xs text-moss">{a.official ? "Robinhood stock token" : "Testnet stand-in"}</div>}
+                    </button>
+                  );
+                })}
               </div>
+              {!T.official && (
+                <div id="tant" className="mt-3 flex flex-wrap items-center justify-between gap-3 border border-rule px-4 py-3 text-xs text-sage">
+                  <span>{T.token} is a Blink testnet stand-in for {T.ticker} ({T.name}). It is not a Robinhood token and has no value. On mainnet Blink only accepts the official Robinhood {T.ticker} token.</span>
+                  <button disabled={dripping} onClick={drip} className="link-u shrink-0 text-copper disabled:opacity-50">{dripping ? "Check wallet…" : dripErr === "COOLDOWN" ? "Claimed today" : `Claim 5 ${T.token}`}</button>
+                  {dripErr && dripErr !== "COOLDOWN" && <span className="w-full font-mono text-rust">{dripErr}</span>}
+                </div>
+              )}
             </div>
             <div>
               <Label>Destination · 11 chains on the rail</Label>
@@ -68,9 +101,9 @@ export default function Deposit() {
             <div className="border-b border-rule px-6 py-4 font-mono text-[11px] uppercase tracking-[0.2em] text-moss">Summary · live</div>
             <dl className="divide-y divide-rule text-sm">
               {[
-                ["Locked on Robinhood Chain", `${n} TSLA`],
-                ["Receipt on " + chain, `${n} bTSLA in bvTSLA`],
-                ["Relayed TSLA price", s.price ? usd(s.price) : "—"],
+                ["Locked on Robinhood Chain", `${n} ${t}`],
+                ["Receipt on " + chain, `${n} b${R} in bv${R}`],
+                [`Relayed ${T.ticker} price`, s.price ? usd(s.price) : "—"],
                 ["Value at that price", s.price ? usd(n * s.price) : "—"],
                 ["Borrow limit", `${ltv * 100}% LTV · ${s.price ? usd(n * s.price * ltv) : "—"}`],
                 ["ETH on Robinhood Chain", fmt(s.ethRh, 18, 5)],

@@ -1,0 +1,17 @@
+{
+  "key": "base",
+  "name": "Base",
+  "chainId": 84532,
+  "selector": "10344971235874465080",
+  "router": "0xD3b06cEbF099CE7DA4AcCf578aaebFDBd6e88a93",
+  "usdc": "0x036CbD53842c5426634e7929541eC2318f3dCF7e",
+  "adapter": "0xF28F1207Ac74924fc857ed9b8D9E55Dc25CC1fD5",
+  "receipt": "0x4854F35A8dD1C3e0B582D013b99682E2eb558479",
+  "vault": "0x88A82CC170151bdA35e51D9b8064CB6d6B9De0b1",
+  "priceRelay": "0x52d182e2C8A53E74E36760d3dA0391FA4e4E0ee7",
+  "creditMarket": "0xccEbB599a233636158327d7338E81a8eFD3267a0",
+  "deployBlock": 0,
+  "explorer": "https://sepolia.basescan.org",
+  "rpc": "https://sepolia.base.org",
+  "note": "deployed with DeployBase (see deployments.testnet.txt)"
+}

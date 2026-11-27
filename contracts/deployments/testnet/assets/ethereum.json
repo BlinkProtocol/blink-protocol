@@ -1,0 +1,16 @@
+{
+  "TSLA": {
+    "receipt": "0xd940c0bd731aa6a6e504ec47fdb436e9d81f7cbb",
+    "vault": "0x879a33d4af1d7295bc3e1d79d2fc568f88475f19",
+    "priceRelay": "0x48b715816b46b963e50c241a0c5a0cb2773e4bad",
+    "creditMarket": "0xd4e533ab64864f0b1722e99904df65079a3f1876",
+    "deployBlock": 12214071
+  },
+  "AMZN": {
+    "receipt": "0x9d37ba0e2be93b0a3742cc3d3bf1b803bf2f5d81",
+    "vault": "0xae858e5cc5ba1497273b79d58d4391fb78fb014b",
+    "priceRelay": "0xb40723126e94f793316a60789473e60c31594a18",
+    "creditMarket": "0x0000000000000000000000000000000000000000",
+    "deployBlock": 12223533
+  }
+}

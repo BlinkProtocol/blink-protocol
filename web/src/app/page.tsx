@@ -4,6 +4,10 @@ import { Blocks, Cursor, Magnetic, Parallax, Scramble, Section, Tilt, Words } fr
 import { Lab } from "@/components/lab";
 import { ChainGrid } from "@/components/chain-grid";
 import { ReservesTableLive } from "@/components/reserves-table";
+import { POS } from "@/lib/assets.gen";
+
+// Tickers with a two-way end-to-end pass on at least one chain (registry-driven, never hand-typed).
+const TICKERS_LIVE = new Set(Object.values(POS).flatMap((c) => Object.entries(c).filter(([, p]) => p.e2e === "two-way").map(([t]) => t))).size;
 import { JourneyChart } from "@/components/journey";
 import { Story } from "@/components/story";
 import { ContractsList } from "@/components/contracts-list";
@@ -65,7 +69,7 @@ function Hero() {
           </div>
           <dl className="mt-14 grid max-w-md grid-cols-3 border-t border-rule pt-5 text-sm">
             <div><dt className="text-moss">Chains on the rail</dt><dd className="mt-1 font-serif text-3xl text-cream-hi"><Scramble text="11" duration={1200} /></dd></div>
-            <div><dt className="text-moss">Tickers listed</dt><dd className="mt-1 font-serif text-3xl text-cream-hi"><Scramble text="204" duration={1200} /></dd></div>
+            <div><dt className="text-moss">Tickers live</dt><dd className="mt-1 font-serif text-3xl text-cream-hi"><Scramble text={String(TICKERS_LIVE)} duration={1200} /></dd></div>
             <div><dt className="text-moss">Signatures</dt><dd className="mt-1 font-serif text-3xl text-copper"><Scramble text="1" duration={1600} /></dd></div>
           </dl>
         </div>

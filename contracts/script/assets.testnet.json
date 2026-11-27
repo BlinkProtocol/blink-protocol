@@ -1,0 +1,40 @@
+{
+  "_note": "Tickers Blink routes on testnet. official=true: the official Robinhood stock token on RH testnet (46630). official=false: BlinkTestStock stand-in (testnet only, not a Robinhood token); mainnetToken is the official token Blink routes on mainnet. Add a ticker here, then: script/add-asset.sh <TICKER> <chain>.",
+  "TSLA": {
+    "name": "Tesla",
+    "rhToken": "0xC9f9c86933092BbbfFF3CCb4b105A4A94bf3Bd4E",
+    "official": true,
+    "price": "TSLA"
+  },
+  "AMZN": {
+    "name": "Amazon",
+    "rhToken": "0x5884aD2f920c162CFBbACc88C9C51AA75eC09E02",
+    "official": true,
+    "price": "AMZN"
+  },
+  "PLTR": {
+    "name": "Palantir",
+    "rhToken": "0x1FBE1a0e43594b3455993B5dE5Fd0A7A266298d0",
+    "official": true,
+    "price": "PLTR"
+  },
+  "NFLX": {
+    "name": "Netflix",
+    "rhToken": "0x3b8262A63d25f0477c4DDE23F83cfe22Cb768C93",
+    "official": true,
+    "price": "NFLX"
+  },
+  "AMD": {
+    "name": "AMD",
+    "rhToken": "0x71178BAc73cBeb415514eB542a8995b82669778d",
+    "official": true,
+    "price": "AMD"
+  },
+  "ANT": {
+    "name": "Anthropic",
+    "rhToken": "0x557C577991D9EA37789FE4E0fFfEDe0287cc5961",
+    "official": false,
+    "mainnetToken": "0xbbB6c29bCc3a1028A2B54310DF73F4F7A3bcB373",
+    "price": "ANT"
+  }
+}
