@@ -1,4 +1,6 @@
 {
   "shares_before": "0",
-  "deposit_tx": "0xaa1178ca91dd9ed016bc9d7197cec6bdff324406d4310c61539024f535f5c55a"
+  "deposit_tx": "0xaa1178ca91dd9ed016bc9d7197cec6bdff324406d4310c61539024f535f5c55a",
+  "shares_after": "100000000000000000000",
+  "redeem_amount": "100000000000000000"
 }

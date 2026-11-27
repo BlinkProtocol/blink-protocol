@@ -71,7 +71,11 @@ async function pullRpc(d: Dest): Promise<Raw[]> {
   const c = createPublicClient({ transport: http(d.rpc, { timeout: 15_000 }) });
   const address = [d.adapter, d.market];
   let logs;
-  if (!d.logRange) logs = await c.getLogs({ address, fromBlock: d.deployBlock, toBlock: "latest" });
+  if (!d.logRange)
+    // one address per call: Arbitrum's RPC caps multi-address queries at 100k blocks, single-address ones are uncapped
+    logs = (await Promise.all(address.map((a) => c.getLogs({ address: a, fromBlock: d.deployBlock, toBlock: "latest" }))))
+      .flat()
+      .sort((x, y) => Number((x.blockNumber ?? BigInt(0)) - (y.blockNumber ?? BigInt(0))) || (x.logIndex ?? 0) - (y.logIndex ?? 0));
   else {
     // capped RPC (Monad: 100 blocks): newest 30 windows in parallel; older history is not in the feed
     const tip = await c.getBlockNumber(), R = BigInt(d.logRange);
