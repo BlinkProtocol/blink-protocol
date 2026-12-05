@@ -45,7 +45,11 @@ export const DESTS: Dest[] = [
   { key: "polygon", name: "Polygon", label: "Polygon Amoy", id: polygonAmoy.id, selector: BigInt("16281711391670634445"), ...SAME, usdc: "0x41E94Eb019C0762f9Bfcf9Fb1E58725BfB0e7582", explorer: "https://amoy.polygonscan.com", rpc: "https://polygon-amoy-bor-rpc.publicnode.com", deployBlock: BigInt(53925714), logRange: 10000, live: false },
 ];
 
-export const LIVE = DESTS.filter((d) => d.live);
+// Chains announced publicly. Others stay deployed + working, hidden from the UI until announced (daily roll-out to launch).
+// To announce a chain: add its key here. Only chains with `live: true` can be shown.
+export const ANNOUNCED = new Set(["base", "ethereum"]);
+
+export const LIVE = DESTS.filter((d) => d.live && ANNOUNCED.has(d.key));
 export const destByName = (n: string) => DESTS.find((d) => d.name === n);
 export const destById = (id: number) => DESTS.find((d) => d.id === id);
 export const DEFAULT_DEST = DESTS[0];

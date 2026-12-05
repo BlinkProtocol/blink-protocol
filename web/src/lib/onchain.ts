@@ -7,7 +7,7 @@ import { useBalance, useConnection, useReadContracts } from "wagmi";
 import { getConnection, switchChain, waitForTransactionReceipt } from "wagmi/actions";
 import { marketAbi, relayAbi, vaultAbi } from "./abi";
 import { config, RH, type ChainId } from "./wagmi";
-import { DEFAULT_DEST, DESTS, destByName, destById, type Dest } from "./dests";
+import { DEFAULT_DEST, DESTS, LIVE, destByName, destById, type Dest } from "./dests";
 import { assetBy, assetsOn, DEFAULT_ASSET, posOf, useAssetTicker, type Asset } from "./assets";
 
 // Robinhood Chain side (source). Per-destination addresses live in ./dests; adapter..usdc below are Base Sepolia (canary).
@@ -60,10 +60,12 @@ function useChain(): Dest {
     () => "",
   );
   const d = destByName(name);
-  return d && d.live ? d : DEFAULT_DEST;
+  return d && LIVE.includes(d) ? d : DEFAULT_DEST;
 }
 export { DESTS };
 
+// faucets for chains not yet announced are hidden with them
+const HIDDEN = DESTS.filter((d) => !LIVE.includes(d));
 export const FAUCETS = [
   { l: "Stock tokens + ETH on Robinhood Chain", h: "https://faucet.testnet.chain.robinhood.com", d: "Official faucet. 0.01 ETH and test stock tokens (TSLA, AMZN, PLTR, NFLX, AMD) every 24 h." },
   { l: "tANT on Robinhood Chain", h: "/app#tant", d: "Blink testnet stand-in for ANT, not a Robinhood token. Claim 5 per day from the Deposit page." },
@@ -73,7 +75,7 @@ export const FAUCETS = [
   { l: "AVAX on Avalanche Fuji", h: "https://build.avax.network/console/primary-network/faucet", d: "Pays the gas on Avalanche." },
   { l: "MON on Monad testnet", h: "https://faucet.monad.xyz", d: "Pays the gas on Monad. The trip home costs more MON than the other chains." },
   { l: "USDC on Base Sepolia", h: "https://faucet.circle.com", d: "Only needed to repay or to supply the market." },
-];
+].filter((f) => !HIDDEN.some((d) => f.l.includes(` on ${d.name}`)));
 
 /** Switch the wallet to `chainId`, send, wait for the receipt. Throws on revert. */
 export async function run(chainId: ChainId, write: () => Promise<Hash>) {

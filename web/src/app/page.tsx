@@ -5,9 +5,11 @@ import { Lab } from "@/components/lab";
 import { ChainGrid } from "@/components/chain-grid";
 import { ReservesTableLive } from "@/components/reserves-table";
 import { POS } from "@/lib/assets.gen";
+import { LIVE } from "@/lib/dests";
 
 // Tickers with a two-way end-to-end pass on at least one chain (registry-driven, never hand-typed).
-const TICKERS_LIVE = new Set(Object.values(POS).flatMap((c) => Object.entries(c).filter(([, p]) => p.e2e === "two-way").map(([t]) => t))).size;
+const liveList = LIVE.map((d) => d.name).join(LIVE.length > 2 ? ", " : " and ").replace(/, ([^,]*)$/, " and $1") + (LIVE.length > 1 ? " are" : " is");
+const TICKERS_LIVE = new Set(LIVE.map((d) => POS[d.key] ?? {}).flatMap((c) => Object.entries(c).filter(([, p]) => p.e2e === "two-way").map(([t]) => t))).size;
 import { JourneyChart } from "@/components/journey";
 import { Story } from "@/components/story";
 import { ContractsList } from "@/components/contracts-list";
@@ -119,7 +121,7 @@ function Chains() {
       <div className="mx-auto max-w-[1440px] px-6 py-24 lg:px-20">
         <div className="flex flex-wrap items-end justify-between gap-6">
           <h2 className="font-serif text-4xl font-medium tracking-tight text-cream-hi sm:text-5xl"><Words text="11 chains on the rail" /></h2>
-          <p className="max-w-sm text-sage">Ten EVM chains in the first wave. Base, Arbitrum, Ethereum, Monad and Avalanche are live on testnet. Solana follows in wave two.</p>
+          <p className="max-w-sm text-sage">Ten EVM chains in the first wave. {liveList} live on testnet. Solana follows in wave two.</p>
         </div>
         <ChainGrid />
       </div>

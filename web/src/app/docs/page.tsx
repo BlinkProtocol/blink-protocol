@@ -1,4 +1,5 @@
 import { PageHead } from "@/components/app-shell";
+import { LIVE } from "@/lib/dests";
 
 const SECTIONS = [
   { id: "overview", h: "Overview", p: ["Blink Protocol is the one-click equity vault rail. It lets a holder of an official Robinhood Chain stock token put that token to work on another chain in one signature.", "Blink is not a bridge product, not an official Robinhood token on other chains, and not a Chainlink or Robinhood partnership."] },
@@ -6,7 +7,7 @@ const SECTIONS = [
   { id: "contracts", h: "Contracts", p: ["BlinkLockbox — custody and the reserve invariant on Robinhood Chain.", "BlinkSender — builds and sends CCIP messages.", "BlinkAdapter — receives messages and mints/burns bTICKER on the destination.", "BlinkVault — ERC-4626 vault issuing bvTICKER receipts.", "BlinkCreditMarket — isolated USDC lending per ticker."] },
   { id: "invariant", h: "Reserve invariant", p: ["For every ticker: locked ≥ outstanding + inFlight. Messages that would break it are rejected before they leave Robinhood Chain."] },
   { id: "risk", h: "Risk parameters", p: ["Each borrowable ticker has its own max LTV and liquidation threshold. Markets are isolated: bad debt in one ticker cannot reach another.", "Parameters shown in this preview are Example values."] },
-  { id: "chains", h: "Chains", p: ["11 chains on the rail. Live on testnet: Base, Arbitrum, Ethereum, Monad and Avalanche, each passed a two-way end-to-end run. The rest of the EVM wave and Solana are marked Coming soon."] },
+  { id: "chains", h: "Chains", p: [`11 chains on the rail. Live on testnet: ${LIVE.map((d) => d.name).join(", ").replace(/, ([^,]*)$/, " and $1")}, each passed a two-way end-to-end run. The rest of the EVM wave and Solana are marked Coming soon.`] },
   { id: "status", h: "Status", p: ["Testnet preview. Public claims are pending the launch checklist and legal review. There is no protocol token, no airdrop, and no advertised yield."] },
 ];
 
