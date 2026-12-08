@@ -13,22 +13,25 @@ export PATH="$HOME/.foundry/bin:/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin"
 cd "$(dirname "$0")/.."
 T=${1:?usage: add-asset.sh <TICKER> <chain|all>}; KEY=${2:?usage: add-asset.sh <TICKER> <chain|all>}
 if [ "$KEY" = all ]; then
-  for f in deployments/testnet/*.json; do k=$(basename "$f" .json); case "$k" in *.e2e*) continue ;; esac
+  for f in deployments/${NET:-testnet}$([ "${FORK:-0}" = 1 ] && echo -fork)/*.json; do k0=$(basename "$f" .json); [ "$k0" = rh ] && continue; k=$(basename "$f" .json); case "$k" in *.e2e*) continue ;; esac
     "$0" "$T" "$k" || { echo "[$T $k] failed, stopping"; exit 1; }; done; exit 0
 fi
 set -a; source .env; set +a
 case "$PRIVATE_KEY" in 0x*) ;; *) export PRIVATE_KEY=0x$PRIVATE_KEY ;; esac
-REG=script/assets.testnet.json; D=deployments/testnet/$KEY.json; A=deployments/testnet/assets/$KEY.json
+source script/net.sh
+D=$DEP/$KEY.json; A=$DEP/assets/$KEY.json; mkdir -p "$DEP/assets"
 log() { echo "[$T $KEY] $*"; }
 [ -f "$D" ] || { log "chain not deployed ($D missing): run script/deploy-chain.sh $KEY first"; exit 1; }
 r() { python3 -c "import json;v=json.load(open('$REG')).get('$T',{}).get('$1');print('' if v is None else v)"; }
 j() { python3 -c "import json;v=json.load(open('$D')).get('$1');print('' if v is None else v)"; }
 [ -n "$(r name)" ] || { log "unknown ticker (add it to $REG)"; exit 1; }
+[ "$(r hold)" = True ] && { log "ticker on hold in $REG"; exit 1; }
 [ -f "$A" ] && python3 -c "import json,sys;sys.exit(0 if '$T' in json.load(open('$A')) else 1)" && { log "already added: $A"; exit 0; }
 export TICKER=$T RH_OFFICIAL_TOKEN=$(r rhToken)
 [ -n "$RH_OFFICIAL_TOKEN" ] || { log "no RH token for $T yet (stand-in: forge script script/Deploy.s.sol:DeployTestStock)"; exit 1; }
-RPC=${DEST_RPC:-$(j rpc)}; [ "$KEY" = base ] && RPC=${DEST_RPC:-$BASE_SEPOLIA_RPC}
-RHR=${RH_RPC:-$RH_TESTNET_RPC}; CID=$(j chainId)
+RPC=${DEST_RPC:-$(j rpc)}; [ "$KEY" = base ] && [ "$NET" = testnet ] && RPC=${DEST_RPC:-$BASE_SEPOLIA_RPC}
+[ "${FORK:-0}" = 1 ] && RPC=${FORK_DEST_RPC:?FORK_DEST_RPC}
+CID=$(j chainId)
 export DEST_ADAPTER=$(j adapter) DEST_CHAIN_SELECTOR=$(j selector) DEST_USDC=$(j usdc)
 [ -n "$DEST_USDC" ] || export DEST_USDC=0x0000000000000000000000000000000000000000
 ME=$(cast wallet address --private-key "$PRIVATE_KEY")

@@ -1,0 +1,30 @@
+{
+  "AMZN": {
+    "receipt": "0xe904f4c76d5e286ec0f684731a14ef0117999212",
+    "vault": "0x48b715816b46b963e50c241a0c5a0cb2773e4bad",
+    "priceRelay": "0x5f214bf8e5f227b28e5ff798f48b2d1497842afc",
+    "creditMarket": "0x604b51a2a0a770f1663f94d30ab93ea886538970",
+    "deployBlock": 531503013
+  },
+  "PLTR": {
+    "receipt": "0x9d2cb09dc5e5d00c1afa86dbd0dd112352d4eb62",
+    "vault": "0x2673a7cfad034838ef504cc010c2979dd10ddf40",
+    "priceRelay": "0xb5aa2b6a4fd7a85a07f7911a8c7b4f53c6fe32bc",
+    "creditMarket": "0x4a4c667953f050ae7127f1ce111e4c9107bdd321",
+    "deployBlock": 531503248
+  },
+  "NFLX": {
+    "receipt": "0x93c5eb8a6f2fee7527d4d38cba9478e124177436",
+    "vault": "0x676cf01c8fdbca97a40f1cb1c6d01b3724ab8b51",
+    "priceRelay": "0xe95b1cea5fb59bd668231f96e371917bb9405d67",
+    "creditMarket": "0x753812899d3017ed004d660c08493c335feab6ad",
+    "deployBlock": 531503481
+  },
+  "AMD": {
+    "receipt": "0xf65b6b1e200717934bcb5e828ca7bb317cd932a3",
+    "vault": "0x43a2f35da88e66c1a00ccd4661e68e858780c74d",
+    "priceRelay": "0x74dc78172142ece5d0fcf5074c73c6bbf4c9fc5c",
+    "creditMarket": "0xe30cb3a8242e17bf1141ddeab96157ea96667403",
+    "deployBlock": 531503693
+  }
+}

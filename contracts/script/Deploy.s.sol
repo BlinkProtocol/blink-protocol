@@ -37,7 +37,7 @@ contract DeployBase is Script {
         string memory ticker = vm.envString("TICKER");
         vm.startBroadcast(pk);
         BlinkAdapter a = new BlinkAdapter(vm.envAddress("BASE_CCIP_ROUTER"), uint64(vm.envUint("RH_CHAIN_SELECTOR")), admin);
-        BlinkStockToken r = new BlinkStockToken(ticker, 18, 46630, official, admin);
+        BlinkStockToken r = new BlinkStockToken(ticker, 18, vm.envOr("RH_CHAIN_ID", uint256(46630)), official, admin);
         BlinkVault v = new BlinkVault(r, ticker);
         r.grantRole(r.MINTER_ROLE(), address(a));
         a.listVault(address(v), official, true);
@@ -65,7 +65,7 @@ contract DeployDest is Script {
         address usdc = vm.envOr("DEST_USDC", address(0));
         vm.startBroadcast(pk);
         BlinkAdapter a = new BlinkAdapter(vm.envAddress("DEST_CCIP_ROUTER"), rh, admin);
-        BlinkStockToken r = new BlinkStockToken(ticker, 18, 46630, official, admin);
+        BlinkStockToken r = new BlinkStockToken(ticker, 18, vm.envOr("RH_CHAIN_ID", uint256(46630)), official, admin);
         BlinkVault v = new BlinkVault(r, ticker);
         r.grantRole(r.MINTER_ROLE(), address(a));
         a.listVault(address(v), official, true);
@@ -96,7 +96,7 @@ contract DeployTicker is Script {
         BlinkAdapter a = BlinkAdapter(vm.envAddress("DEST_ADAPTER"));
         address usdc = vm.envOr("DEST_USDC", address(0));
         vm.startBroadcast(pk);
-        BlinkStockToken r = new BlinkStockToken(ticker, 18, 46630, official, admin);
+        BlinkStockToken r = new BlinkStockToken(ticker, 18, vm.envOr("RH_CHAIN_ID", uint256(46630)), official, admin);
         BlinkVault v = new BlinkVault(r, ticker);
         r.grantRole(r.MINTER_ROLE(), address(a));
         a.listVault(address(v), official, true);
@@ -119,7 +119,7 @@ contract WireRHTicker is Script {
         uint256 pk = vm.envUint("PRIVATE_KEY");
         BlinkSender s = BlinkSender(payable(vm.envAddress("BLINK_SENDER")));
         vm.startBroadcast(pk);
-        s.setRoute(vm.envAddress("RH_OFFICIAL_TOKEN"), uint64(vm.envUint("DEST_CHAIN_SELECTOR")), vm.envAddress("DEST_VAULT"), true, 1_000e18, 1 days);
+        s.setRoute(vm.envAddress("RH_OFFICIAL_TOKEN"), uint64(vm.envUint("DEST_CHAIN_SELECTOR")), vm.envAddress("DEST_VAULT"), true, uint128(vm.envOr("ROUTE_CAP", uint256(1_000e18))), 1 days);
         vm.stopBroadcast();
     }
 }
@@ -143,7 +143,7 @@ contract WireRHDest is Script {
         BlinkSender s = BlinkSender(payable(vm.envAddress("BLINK_SENDER")));
         vm.startBroadcast(pk);
         s.setPeer(dest, vm.envAddress("DEST_ADAPTER"));
-        s.setRoute(vm.envAddress("RH_OFFICIAL_TOKEN"), dest, vm.envAddress("DEST_VAULT"), true, 1_000e18, 1 days);
+        s.setRoute(vm.envAddress("RH_OFFICIAL_TOKEN"), dest, vm.envAddress("DEST_VAULT"), true, uint128(vm.envOr("ROUTE_CAP", uint256(1_000e18))), 1 days);
         vm.stopBroadcast();
     }
 }
@@ -155,7 +155,7 @@ contract WireRH is Script {
         BlinkSender s = BlinkSender(payable(vm.envAddress("BLINK_SENDER")));
         vm.startBroadcast(pk);
         s.setPeer(base, vm.envAddress("BLINK_ADAPTER"));
-        s.setRoute(vm.envAddress("RH_OFFICIAL_TOKEN"), base, vm.envAddress("VAULT"), true, 1_000e18, 1 days);
+        s.setRoute(vm.envAddress("RH_OFFICIAL_TOKEN"), base, vm.envAddress("VAULT"), true, uint128(vm.envOr("ROUTE_CAP", uint256(1_000e18))), 1 days);
         vm.stopBroadcast();
     }
 }

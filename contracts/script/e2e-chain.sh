@@ -9,19 +9,21 @@ cd "$(dirname "$0")/.."
 KEY=${1:?usage: e2e-chain.sh <key> [amount]}; AMT=$(cast to-wei "${2:-0.1}")
 _TK=${TICKER:-}; set -a; source .env; set +a; TICKER=$_TK  # .env may carry a stale TICKER; the caller wins
 case "$PRIVATE_KEY" in 0x*) ;; *) export PRIVATE_KEY=0x$PRIVATE_KEY ;; esac
-D=deployments/testnet/$KEY.json; TK=${TICKER:-TSLA}; S=deployments/testnet/$KEY.e2e.json
-[ "$TK" = TSLA ] || S=deployments/testnet/$KEY.$TK.e2e.json
+source script/net.sh
+D=$DEP/$KEY.json; TK=${TICKER:-TSLA}; S=$DEP/$KEY.e2e.json
+[ "$TK" = TSLA ] || S=$DEP/$KEY.$TK.e2e.json
 j() { python3 -c "import json;print(json.load(open('$1')).get('$2',''))"; }
 put() { python3 -c "import json,os;p='$S';d=json.load(open(p)) if os.path.exists(p) else {};d['$1']='$2';json.dump(d,open(p,'w'),indent=2)"; }
 RPC=$(j $D rpc); VAULT=$(j $D vault); ADP=$(j $D adapter); RCPT=$(j $D receipt); SEL=$(j $D selector)
-RHR=${RH_RPC:-$RH_TESTNET_RPC}; ME=$(cast wallet address --private-key "$PRIVATE_KEY")
+ME=$(cast wallet address --private-key "$PRIVATE_KEY")
 TSLA=$RH_OFFICIAL_TOKEN
 if [ "$TK" != TSLA ]; then  # per-ticker contracts come from the asset record, the RH token from the registry
-  a() { python3 -c "import json;print(json.load(open('deployments/testnet/assets/$KEY.json'))['$TK']['$1'])"; }
+  a() { python3 -c "import json;print(json.load(open('$DEP/assets/$KEY.json'))['$TK']['$1'])"; }
   VAULT=$(a vault); RCPT=$(a receipt)
-  TSLA=$(python3 -c "import json;print(json.load(open('script/assets.testnet.json'))['$TK']['rhToken'])")
+  TSLA=$(python3 -c "import json;print(json.load(open('$REG'))['$TK']['rhToken'])")
 fi
-[ "$KEY" = base ] && RPC=${BASE_SEPOLIA_RPC:-$RPC}
+[ "$KEY" = base ] && [ "$NET" = testnet ] && RPC=${BASE_SEPOLIA_RPC:-$RPC}
+[ "${FORK:-0}" = 1 ] && RPC=${FORK_DEST_RPC:?FORK_DEST_RPC}
 [ -f "$S" ] || echo '{}' > "$S"
 log() { echo "[$KEY $TK $(date +%H:%M:%S)] $*"; }
 num() { cast call "$@" | awk '{print $1}'; }
@@ -68,7 +70,7 @@ if [ -z "$(j $S redeem_tx)" ]; then
 fi
 if [ -z "$(j $S tsla_after)" ]; then
   log "waiting for TSLA release on RH…"
-  HOOK="RH_RPC=$RHR python3 script/ccip-rescue.py | grep -v 'scanned'"
+  [ "$NET" = testnet ] && HOOK="RH_RPC=$RHR python3 script/ccip-rescue.py | grep -v 'scanned'"
   V=$(wait_gt TSLA "$(j $S tsla_before)" cast call $TSLA 'balanceOf(address)(uint256)' $ME --rpc-url $RHR) || {
     log "no TSLA yet; check the message at https://ccip.chain.link/tx/$(j $S redeem_tx) and re-run to keep waiting"; exit 1; }
   put tsla_after $V; log "TSLA released on RH: $V"

@@ -1,0 +1,102 @@
+ROBINHOOD CHAIN (mainnet, chain id 4663) — home, stock tokens stay locked here
+BlinkLockbox (custody, reserve invariant): https://robinhoodchain.blockscout.com/address/0x58bb4620cb7eab15754ace1528fe3de3770a7364
+BlinkSender (one-click deposit, CCIP sender/receiver): https://robinhoodchain.blockscout.com/address/0x4dd72ec8efe9a43dcb6d9541f217ec65baefa604
+
+BASE (chain id 8453)
+BlinkAdapter (CCIP receiver, mint/burn): https://basescan.org/address/0xf28f1207ac74924fc857ed9b8d9e55dc25cc1fd5
+  TSLA
+    bTSLA (receipt, 1:1): https://basescan.org/address/0x4854f35a8dd1c3e0b582d013b99682e2eb558479
+    bvTSLA (vault): https://basescan.org/address/0x88a82cc170151bda35e51d9b8064cb6d6b9de0b1
+    PriceRelay TSLA: https://basescan.org/address/0x52d182e2c8a53e74e36760d3da0391fa4e4e0ee7
+    CreditMarket bvTSLA/USDC: https://basescan.org/address/0xccebb599a233636158327d7338e81a8efd3267a0
+  AMZN
+    bAMZN (receipt, 1:1): https://basescan.org/address/0xe904f4c76d5e286ec0f684731a14ef0117999212
+    bvAMZN (vault): https://basescan.org/address/0x48b715816b46b963e50c241a0c5a0cb2773e4bad
+    PriceRelay AMZN: https://basescan.org/address/0x5f214bf8e5f227b28e5ff798f48b2d1497842afc
+    CreditMarket bvAMZN/USDC: https://basescan.org/address/0x604b51a2a0a770f1663f94d30ab93ea886538970
+  PLTR
+    bPLTR (receipt, 1:1): https://basescan.org/address/0x9d2cb09dc5e5d00c1afa86dbd0dd112352d4eb62
+    bvPLTR (vault): https://basescan.org/address/0x2673a7cfad034838ef504cc010c2979dd10ddf40
+    PriceRelay PLTR: https://basescan.org/address/0xb5aa2b6a4fd7a85a07f7911a8c7b4f53c6fe32bc
+    CreditMarket bvPLTR/USDC: https://basescan.org/address/0x4a4c667953f050ae7127f1ce111e4c9107bdd321
+  NFLX
+    bNFLX (receipt, 1:1): https://basescan.org/address/0x93c5eb8a6f2fee7527d4d38cba9478e124177436
+    bvNFLX (vault): https://basescan.org/address/0x676cf01c8fdbca97a40f1cb1c6d01b3724ab8b51
+    PriceRelay NFLX: https://basescan.org/address/0xe95b1cea5fb59bd668231f96e371917bb9405d67
+    CreditMarket bvNFLX/USDC: https://basescan.org/address/0x753812899d3017ed004d660c08493c335feab6ad
+  AMD
+    bAMD (receipt, 1:1): https://basescan.org/address/0xf65b6b1e200717934bcb5e828ca7bb317cd932a3
+    bvAMD (vault): https://basescan.org/address/0x43a2f35da88e66c1a00ccd4661e68e858780c74d
+    PriceRelay AMD: https://basescan.org/address/0x74dc78172142ece5d0fcf5074c73c6bbf4c9fc5c
+    CreditMarket bvAMD/USDC: https://basescan.org/address/0xe30cb3a8242e17bf1141ddeab96157ea96667403
+
+ETHEREUM (chain id 1)
+BlinkAdapter (CCIP receiver, mint/burn): https://etherscan.io/address/0xf28f1207ac74924fc857ed9b8d9e55dc25cc1fd5
+  TSLA
+    bTSLA (receipt, 1:1): https://etherscan.io/address/0x4854f35a8dd1c3e0b582d013b99682e2eb558479
+    bvTSLA (vault): https://etherscan.io/address/0x88a82cc170151bda35e51d9b8064cb6d6b9de0b1
+    PriceRelay TSLA: https://etherscan.io/address/0x52d182e2c8a53e74e36760d3da0391fa4e4e0ee7
+
+ARBITRUM ONE (chain id 42161)
+BlinkAdapter (CCIP receiver, mint/burn): https://arbiscan.io/address/0xf28f1207ac74924fc857ed9b8d9e55dc25cc1fd5
+  TSLA
+    bTSLA (receipt, 1:1): https://arbiscan.io/address/0x4854f35a8dd1c3e0b582d013b99682e2eb558479
+    bvTSLA (vault): https://arbiscan.io/address/0x88a82cc170151bda35e51d9b8064cb6d6b9de0b1
+    PriceRelay TSLA: https://arbiscan.io/address/0x52d182e2c8a53e74e36760d3da0391fa4e4e0ee7
+    CreditMarket bvTSLA/USDC: https://arbiscan.io/address/0xccebb599a233636158327d7338e81a8efd3267a0
+  AMZN
+    bAMZN (receipt, 1:1): https://arbiscan.io/address/0xe904f4c76d5e286ec0f684731a14ef0117999212
+    bvAMZN (vault): https://arbiscan.io/address/0x48b715816b46b963e50c241a0c5a0cb2773e4bad
+    PriceRelay AMZN: https://arbiscan.io/address/0x5f214bf8e5f227b28e5ff798f48b2d1497842afc
+    CreditMarket bvAMZN/USDC: https://arbiscan.io/address/0x604b51a2a0a770f1663f94d30ab93ea886538970
+  PLTR
+    bPLTR (receipt, 1:1): https://arbiscan.io/address/0x9d2cb09dc5e5d00c1afa86dbd0dd112352d4eb62
+    bvPLTR (vault): https://arbiscan.io/address/0x2673a7cfad034838ef504cc010c2979dd10ddf40
+    PriceRelay PLTR: https://arbiscan.io/address/0xb5aa2b6a4fd7a85a07f7911a8c7b4f53c6fe32bc
+    CreditMarket bvPLTR/USDC: https://arbiscan.io/address/0x4a4c667953f050ae7127f1ce111e4c9107bdd321
+  NFLX
+    bNFLX (receipt, 1:1): https://arbiscan.io/address/0x93c5eb8a6f2fee7527d4d38cba9478e124177436
+    bvNFLX (vault): https://arbiscan.io/address/0x676cf01c8fdbca97a40f1cb1c6d01b3724ab8b51
+    PriceRelay NFLX: https://arbiscan.io/address/0xe95b1cea5fb59bd668231f96e371917bb9405d67
+    CreditMarket bvNFLX/USDC: https://arbiscan.io/address/0x753812899d3017ed004d660c08493c335feab6ad
+  AMD
+    bAMD (receipt, 1:1): https://arbiscan.io/address/0xf65b6b1e200717934bcb5e828ca7bb317cd932a3
+    bvAMD (vault): https://arbiscan.io/address/0x43a2f35da88e66c1a00ccd4661e68e858780c74d
+    PriceRelay AMD: https://arbiscan.io/address/0x74dc78172142ece5d0fcf5074c73c6bbf4c9fc5c
+    CreditMarket bvAMD/USDC: https://arbiscan.io/address/0xe30cb3a8242e17bf1141ddeab96157ea96667403
+
+AVALANCHE C-CHAIN (chain id 43114)
+BlinkAdapter (CCIP receiver, mint/burn): https://snowtrace.io/address/0xf28f1207ac74924fc857ed9b8d9e55dc25cc1fd5
+  TSLA
+    bTSLA (receipt, 1:1): https://snowtrace.io/address/0x4854f35a8dd1c3e0b582d013b99682e2eb558479
+    bvTSLA (vault): https://snowtrace.io/address/0x88a82cc170151bda35e51d9b8064cb6d6b9de0b1
+    PriceRelay TSLA: https://snowtrace.io/address/0x52d182e2c8a53e74e36760d3da0391fa4e4e0ee7
+    CreditMarket bvTSLA/USDC: https://snowtrace.io/address/0xccebb599a233636158327d7338e81a8efd3267a0
+  AMZN
+    bAMZN (receipt, 1:1): https://snowtrace.io/address/0xe904f4c76d5e286ec0f684731a14ef0117999212
+    bvAMZN (vault): https://snowtrace.io/address/0x48b715816b46b963e50c241a0c5a0cb2773e4bad
+    PriceRelay AMZN: https://snowtrace.io/address/0x5f214bf8e5f227b28e5ff798f48b2d1497842afc
+    CreditMarket bvAMZN/USDC: https://snowtrace.io/address/0x604b51a2a0a770f1663f94d30ab93ea886538970
+  PLTR
+    bPLTR (receipt, 1:1): https://snowtrace.io/address/0x9d2cb09dc5e5d00c1afa86dbd0dd112352d4eb62
+    bvPLTR (vault): https://snowtrace.io/address/0x2673a7cfad034838ef504cc010c2979dd10ddf40
+    PriceRelay PLTR: https://snowtrace.io/address/0xb5aa2b6a4fd7a85a07f7911a8c7b4f53c6fe32bc
+    CreditMarket bvPLTR/USDC: https://snowtrace.io/address/0x4a4c667953f050ae7127f1ce111e4c9107bdd321
+  NFLX
+    bNFLX (receipt, 1:1): https://snowtrace.io/address/0x93c5eb8a6f2fee7527d4d38cba9478e124177436
+    bvNFLX (vault): https://snowtrace.io/address/0x676cf01c8fdbca97a40f1cb1c6d01b3724ab8b51
+    PriceRelay NFLX: https://snowtrace.io/address/0xe95b1cea5fb59bd668231f96e371917bb9405d67
+    CreditMarket bvNFLX/USDC: https://snowtrace.io/address/0x753812899d3017ed004d660c08493c335feab6ad
+  AMD
+    bAMD (receipt, 1:1): https://snowtrace.io/address/0xf65b6b1e200717934bcb5e828ca7bb317cd932a3
+    bvAMD (vault): https://snowtrace.io/address/0x43a2f35da88e66c1a00ccd4661e68e858780c74d
+    PriceRelay AMD: https://snowtrace.io/address/0x74dc78172142ece5d0fcf5074c73c6bbf4c9fc5c
+    CreditMarket bvAMD/USDC: https://snowtrace.io/address/0xe30cb3a8242e17bf1141ddeab96157ea96667403
+
+MONAD (chain id 143)
+BlinkAdapter (CCIP receiver, mint/burn): https://monadscan.com/address/0xf28f1207ac74924fc857ed9b8d9e55dc25cc1fd5
+  TSLA
+    bTSLA (receipt, 1:1): https://monadscan.com/address/0x4854f35a8dd1c3e0b582d013b99682e2eb558479
+    bvTSLA (vault): https://monadscan.com/address/0x88a82cc170151bda35e51d9b8064cb6d6b9de0b1
+    PriceRelay TSLA: https://monadscan.com/address/0x52d182e2c8a53e74e36760d3da0391fa4e4e0ee7
+    CreditMarket bvTSLA/USDC: https://monadscan.com/address/0xccebb599a233636158327d7338e81a8efd3267a0

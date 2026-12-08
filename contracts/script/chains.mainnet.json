@@ -1,0 +1,58 @@
+{
+  "_note": "CCIP mainnet destinations for Blink. Router/selector from docs.chain.link/api/ccip/v1/chains?environment=mainnet (8 Dec 2026); RH router isChainSupported(dest) and dest router isChainSupported(RH 6180753054346818345) both true, routers report 'Router 1.2.0'. USDC = native Circle USDC, name/symbol/decimals checked on-chain. usdc null = vault-only (no credit market). tickers = what is deployed at launch on that chain (ANT held until the legal call).",
+  "base": {
+    "name": "Base",
+    "chainId": 8453,
+    "router": "0x881e3A65B4d4a04dD529061dd0071cf975F58bCD",
+    "selector": "15971525489660198786",
+    "usdc": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+    "explorer": "https://basescan.org",
+    "rpc": "https://mainnet.base.org",
+    "gas": "ETH",
+    "tickers": ["TSLA", "AMZN", "PLTR", "NFLX", "AMD"]
+  },
+  "ethereum": {
+    "name": "Ethereum",
+    "chainId": 1,
+    "router": "0x80226fc0Ee2b096224EeAc085Bb9a8cba1146f7D",
+    "selector": "5009297550715157269",
+    "usdc": null,
+    "explorer": "https://etherscan.io",
+    "rpc": "https://ethereum-rpc.publicnode.com",
+    "gas": "ETH",
+    "tickers": ["TSLA"]
+  },
+  "arbitrum": {
+    "name": "Arbitrum",
+    "chainId": 42161,
+    "router": "0x141fa059441E0ca23ce184B6A78bafD2A517DdE8",
+    "selector": "4949039107694359620",
+    "usdc": "0xaf88d065e77c8cC2239327C5EDb3A432268e5831",
+    "explorer": "https://arbiscan.io",
+    "rpc": "https://arb1.arbitrum.io/rpc",
+    "gas": "ETH",
+    "tickers": ["TSLA", "AMZN", "PLTR", "NFLX", "AMD"]
+  },
+  "avalanche": {
+    "name": "Avalanche",
+    "chainId": 43114,
+    "router": "0xF4c7E640EdA248ef95972845a62bdC74237805dB",
+    "selector": "6433500567565415381",
+    "usdc": "0xB97EF9Ef8734C71904D8002F8b6Bc66Dd9c48a6E",
+    "explorer": "https://snowtrace.io",
+    "rpc": "https://api.avax.network/ext/bc/C/rpc",
+    "gas": "AVAX",
+    "tickers": ["TSLA", "AMZN", "PLTR", "NFLX", "AMD"]
+  },
+  "monad": {
+    "name": "Monad",
+    "chainId": 143,
+    "router": "0x33566fE5976AAa420F3d5C64996641Fc3858CaDB",
+    "selector": "8481857512324358265",
+    "usdc": "0x754704Bc059F8C67012fEd69BC8A327a5aafb603",
+    "explorer": "https://monadscan.com",
+    "rpc": "https://rpc.monad.xyz",
+    "gas": "MON",
+    "tickers": ["TSLA"]
+  }
+}
