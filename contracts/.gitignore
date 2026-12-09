@@ -1,6 +1,5 @@
 out/
 cache/
 broadcast/
-lib/
 .env
 deployments/mainnet-fork/
