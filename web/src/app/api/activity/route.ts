@@ -4,28 +4,39 @@
 import { connection } from "next/server";
 import { createPublicClient, http, parseEventLogs } from "viem";
 import { LIVE, destById, type Dest } from "@/lib/dests";
-import { adapterAbi, marketAbi } from "@/lib/abi";
-import { ASSET_META, POS } from "@/lib/assets.gen";
+import { adapterAbi, lockboxAbi, marketAbi, senderAbi } from "@/lib/abi";
+import { ASSET_META, POS } from "@/lib/assets.data";
+import { IS_MAIN } from "@/lib/net";
+
+const ASSETS = ASSET_META.map((a) => ({ rh: a.rh, token: a.official ? a.ticker : `t${a.ticker}` }));
 
 // Every Blink token/contract address -> ticker, so one feed covers all tickers. tANT-style stand-ins show as tTICKER.
 const TK = new Map<string, string>();
-for (const a of ASSET_META) TK.set(a.rh.toLowerCase(), a.official ? a.ticker : `t${a.ticker}`);
+for (const a of ASSETS) TK.set(a.rh.toLowerCase(), a.token);
 for (const c of Object.values(POS)) for (const [t, p] of Object.entries(c)) for (const x of [p.receipt, p.vault, p.market]) if (x) TK.set(x.toLowerCase(), t);
 const tkOf = (a?: string) => (a && TK.get(a.toLowerCase())) || "TSLA";
-const marketsOf = (d: Dest) => [...new Set([d.market, ...Object.values(POS[d.key] ?? {}).map((p) => p.market).filter(Boolean)])] as `0x${string}`[];
+const marketsOf = (d: Dest) => [...new Set([d.market, ...Object.values(POS[d.key] ?? {}).map((p) => p.market)].filter((m) => m && !/^0x0+$/.test(m)))] as `0x${string}`[];
 
-const RH_EXPLORER = process.env.RH_EXPLORER_API || "https://explorer.testnet.chain.robinhood.com";
-// Blockscout API where it answers server-side; other Live chains (Arbitrum Blockscout sits behind a bot wall) are scanned over RPC from their deploy block.
-const BLOCKSCOUT: Record<number, string> = { 84532: "https://base-sepolia.blockscout.com" };
+// Robinhood Chain Blockscout sits behind a bot wall on mainnet: read its logs over RPC (via RH_RPC_UPSTREAM when set).
+const RH_EXPLORER = process.env.RH_EXPLORER_API || (IS_MAIN ? "" : "https://explorer.testnet.chain.robinhood.com");
+// Blockscout API where it answers server-side; other Live chains are scanned over RPC from their deploy block.
+const BLOCKSCOUT: Record<number, string> = IS_MAIN ? { 1: "https://eth.blockscout.com" } : { 84532: "https://base-sepolia.blockscout.com" };
+
+const RH_SRC = IS_MAIN
+  ? { chainId: 4663, lockbox: "0x58bb4620cb7eab15754ace1528fe3de3770a7364", sender: "0x4dd72ec8efe9a43dcb6d9541f217ec65baefa604", deployBlock: BigInt(133136035) }
+  : { chainId: 46630, lockbox: "0x9E70c6E56FbFe9B2a3497EBa0b2f24265aBd1e8e", sender: "0xE5750Aa2a0Aa3a54C28f327f80250DC3cF1a0d24", deployBlock: BigInt(0) };
 
 const SOURCES = [
-  { chainId: 46630, api: RH_EXPLORER, address: "0x9E70c6E56FbFe9B2a3497EBa0b2f24265aBd1e8e" }, // BlinkLockbox
-  { chainId: 46630, api: RH_EXPLORER, address: "0xE5750Aa2a0Aa3a54C28f327f80250DC3cF1a0d24" }, // BlinkSender (MessageSent: corrId -> messageId)
+  ...(RH_EXPLORER ? [
+    { chainId: RH_SRC.chainId, api: RH_EXPLORER, address: RH_SRC.lockbox }, // BlinkLockbox
+    { chainId: RH_SRC.chainId, api: RH_EXPLORER, address: RH_SRC.sender }, // BlinkSender (MessageSent: corrId -> messageId)
+  ] : []),
   ...LIVE.filter((d) => BLOCKSCOUT[d.id]).flatMap((d) => [
     { chainId: d.id, api: BLOCKSCOUT[d.id], address: d.adapter }, // BlinkAdapter
     ...marketsOf(d).map((m) => ({ chainId: d.id, api: BLOCKSCOUT[d.id], address: m })), // BlinkCreditMarket, one per ticker
   ]),
 ];
+const RH_ADDRS = new Set([RH_SRC.lockbox.toLowerCase(), RH_SRC.sender.toLowerCase()]);
 
 // event -> which param identifies the user, and how to describe it
 // ref links the two legs of one cross-chain flow: corrId for deposits, messageId for redeems.
@@ -71,13 +82,38 @@ async function pull(s: (typeof SOURCES)[number]): Promise<Raw[]> {
     const k = name && KINDS[name];
     if (!k || !l.decoded) continue;
     const p = Object.fromEntries(l.decoded.parameters.map((x) => [x.name, x.value]));
-    const t = tkOf(p.officialToken || p.vault || vaultOf.get(l.transaction_hash) || (s.address !== SOURCES[0].address && s.address !== SOURCES[1].address ? s.address : undefined));
+    const t = tkOf(p.officialToken || p.vault || vaultOf.get(l.transaction_hash) || (!RH_ADDRS.has(s.address.toLowerCase()) ? s.address : undefined));
     out.push({ kind: name, label: k.label(p, t), chainId: s.chainId, hash: l.transaction_hash, msg: k.msg ? p[k.msg] : undefined, ref: k.ref ? p[k.ref] : undefined, at: l.block_timestamp ? Date.parse(l.block_timestamp) : 0, user: (p[k.user] || "").toLowerCase() });
   }
   return out;
 }
 
 const EV = [...adapterAbi, ...marketAbi];
+const RH_EV = [...lockboxAbi, ...senderAbi];
+// Robinhood Chain over RPC (mainnet: Blockscout API is behind a bot wall). Logs need an RPC without a tiny eth_getLogs
+// block cap: the public RPC serves the full range (keyed free tiers cap at 10 blocks). RH_LOGS_RPC overrides; server-only.
+async function pullRh(): Promise<Raw[]> {
+  const url = process.env.RH_LOGS_RPC || "https://rpc.mainnet.chain.robinhood.com";
+  const c = createPublicClient({ transport: http(url, { timeout: 20_000 }) });
+  const logs = (await Promise.all([RH_SRC.lockbox, RH_SRC.sender].map((a) => c.getLogs({ address: a as `0x${string}`, fromBlock: RH_SRC.deployBlock, toBlock: "latest" })))).flat();
+  const ev = parseEventLogs({ abi: RH_EV, logs }).slice(-120);
+  const ts = new Map<bigint, number>();
+  await Promise.all([...new Set(ev.map((l) => l.blockNumber))].map(async (b) => ts.set(b, Number((await c.getBlock({ blockNumber: b })).timestamp) * 1000)));
+  const out: Raw[] = [];
+  for (const l of ev) {
+    const p = Object.fromEntries(Object.entries(l.args as Record<string, unknown>).map(([a, v]) => [a, String(v)]));
+    if (l.eventName === "MessageSent") {
+      out.push({ kind: "MessageSent", label: "", chainId: RH_SRC.chainId, hash: l.transactionHash, at: 0, user: "", sent: { corrId: p.corrId, messageId: p.messageId } });
+      continue;
+    }
+    const k = KINDS[l.eventName];
+    if (!k) continue;
+    const t = tkOf(p.officialToken);
+    out.push({ kind: l.eventName, label: k.label(p, t), chainId: RH_SRC.chainId, hash: l.transactionHash, msg: k.msg ? p[k.msg] : undefined, ref: k.ref ? p[k.ref] : undefined, at: ts.get(l.blockNumber) ?? 0, user: (p[k.user] || "").toLowerCase() });
+  }
+  return out;
+}
+
 async function pullRpc(d: Dest): Promise<Raw[]> {
   const c = createPublicClient({ transport: http(d.rpc, { timeout: 15_000 }) });
   const address = [d.adapter, ...marketsOf(d)];
@@ -115,7 +151,8 @@ export async function GET(req: Request) {
   const user = new URL(req.url).searchParams.get("user")?.toLowerCase();
   if (user && !/^0x[0-9a-f]{40}$/.test(user)) return Response.json({ error: "bad user" }, { status: 400 });
   const viaRpc = LIVE.filter((d) => !BLOCKSCOUT[d.id]);
-  const res = await Promise.allSettled([...SOURCES.map(pull), ...viaRpc.map(pullRpc)]);
+  const rhRpc = !RH_EXPLORER;
+  const res = await Promise.allSettled([...SOURCES.map(pull), ...viaRpc.map(pullRpc), ...(rhRpc ? [pullRh()] : [])]);
   const all = res.flatMap((r) => (r.status === "fulfilled" ? r.value : []));
   const msgOf = new Map(all.filter((x) => x.sent).map((x) => [x.sent!.corrId, x.sent!.messageId]));
   const landed = new Set(all.filter((x) => x.kind === "OneClickCompleted" || x.kind === "Released" || x.kind === "ReleaseQueued").map((x) => x.ref));
@@ -130,7 +167,7 @@ export async function GET(req: Request) {
     })
     .sort((a, b) => b.at - a.at)
     .slice(0, 50);
-  const ids = [...SOURCES.map((s) => s.chainId), ...viaRpc.map((d) => d.id)];
+  const ids = [...SOURCES.map((s) => s.chainId), ...viaRpc.map((d) => d.id), ...(rhRpc ? [RH_SRC.chainId] : [])];
   const failed = res.map((r, i) => (r.status === "rejected" ? ids[i] : null)).filter(Boolean);
   res.forEach((r, i) => r.status === "rejected" && console.error(`activity: chain ${ids[i]} failed:`, String(r.reason).slice(0, 300)));
   return Response.json({ items, failed }, { headers: { "cache-control": "public, max-age=10" } });

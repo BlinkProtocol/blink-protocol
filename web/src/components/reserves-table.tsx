@@ -9,6 +9,7 @@ import { Providers } from "./providers";
 import { lockboxAbi } from "@/lib/abi";
 import { A } from "@/lib/onchain";
 import { RH } from "@/lib/wagmi";
+import { RH_NAME } from "@/lib/net";
 import { LIVE } from "@/lib/dests";
 import { ASSETS, posOf, type Asset } from "@/lib/assets";
 
@@ -78,7 +79,7 @@ function Row({ a, open, onToggle }: { a: Asset; open: boolean; onToggle: () => v
             ))}
           </dl>
           <p className="mt-3 text-xs text-moss">
-            Live from Robinhood Chain Testnet and {dests.map((x) => x.label).join(", ")} · refreshes every 15 s.
+            Live from {RH_NAME} and {dests.map((x) => x.label).join(", ")} · refreshes every 15 s.
             {!a.official && ` ${a.token} is a Blink testnet stand-in for ${a.ticker} (${a.name}), not a Robinhood token.`}
           </p>
         </div>

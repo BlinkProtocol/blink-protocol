@@ -3,25 +3,26 @@
 import { useState } from "react";
 import { CONTRACTS, EXPLORERS, NETWORKS, type Net } from "@/lib/contracts";
 import { LIVE } from "@/lib/dests";
+import { NET as SITE_NET } from "@/lib/net";
 import { ASSETS, posOf } from "@/lib/assets";
 
 const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
-// Tickers shown only once their Base deployment has passed an end-to-end run.
+// Tickers shown only once their Base deployment has passed an end-to-end run (per-ticker addresses: the network this site serves).
 const TICKS = ASSETS.filter((a) => posOf("base", a.ticker)?.e2e);
 const ZERO = /^0x0+$/;
 
 export function ContractsList() {
-  const [net, setNet] = useState<Net>("testnet");
+  const [net, setNet] = useState<Net>(SITE_NET);
   const [copied, setCopied] = useState<string | null>(null);
   const [tk, setTk] = useState("TSLA");
   const pos = posOf("base", tk);
-  // perTicker rows: swap TSLA's addresses/labels for the selected ticker's (testnet only; mainnet stays per the table).
+  // perTicker rows: swap TSLA's addresses/labels for the selected ticker's (on the network this site serves).
   const view = (c: (typeof CONTRACTS)[number]) => {
-    if (!c.perTicker || tk === "TSLA" || net !== "testnet" || !pos) return c;
+    if (!c.perTicker || tk === "TSLA" || net !== SITE_NET || !pos) return c;
     const addr = (c.name.startsWith("bv") ? pos.vault : c.name.startsWith("b") ? pos.receipt : pos.market) as `0x${string}`;
     const sw = (x: string) => x.replaceAll("TSLA", tk);
     const tok = ASSETS.find((x) => x.ticker === tk)?.token ?? tk; // tANT stand-in on testnet
-    return { ...c, name: sw(c.name), role: sw(c.role.replace("for TSLA locked", `for ${tok} locked`)), address: { ...c.address, testnet: ZERO.test(addr) ? null : addr } };
+    return { ...c, name: sw(c.name), role: sw(c.role.replace("for TSLA locked", `for ${tok} locked`)), address: { ...c.address, [SITE_NET]: ZERO.test(addr) ? null : addr } };
   };
 
   const copy = async (a: string) => {
@@ -56,7 +57,7 @@ export function ContractsList() {
               <span className="text-xs text-moss">{NETWORKS[net][chain]}</span>
             </div>
             <ul>
-              {chain === "base" && net === "testnet" && TICKS.length > 1 && (
+              {chain === "base" && net === SITE_NET && TICKS.length > 1 && (
                 <li className="flex flex-wrap gap-1.5 border-b border-rule py-3" role="radiogroup" aria-label="Ticker">
                   {TICKS.map((t) => (
                     <button key={t.ticker} role="radio" aria-checked={tk === t.ticker} onClick={() => setTk(t.ticker)}
@@ -91,7 +92,7 @@ export function ContractsList() {
                 );
               })}
             </ul>
-            {chain === "base" && net === "testnet" && LIVE.length > 1 && (
+            {chain === "base" && net === SITE_NET && LIVE.length > 1 && (
               <p className="mt-4 text-sm text-sage">
                 Also live on{" "}
                 {LIVE.slice(1).map((d, i) => (

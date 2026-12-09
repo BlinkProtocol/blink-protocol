@@ -5,6 +5,7 @@ import { writeContract } from "wagmi/actions";
 import { Faucets, NeedWallet, PageHead } from "@/components/app-shell";
 import { marketAbi, vaultAbi } from "@/lib/abi";
 import { config, type ChainId } from "@/lib/wagmi";
+import { IS_MAIN, NET } from "@/lib/net";
 import { DestPicker } from "@/components/dest-picker";
 import { showTx } from "@/components/tx-popup";
 import { DEC, fmt, logAct, reason, run, sharesToAssets, txUrl, usd, useBlinkState, useDest } from "@/lib/onchain";
@@ -23,7 +24,7 @@ export default function Borrow() {
   const [err, setErr] = useState<string | null>(null);
   const [last, setLast] = useState<string | null>(null);
 
-  const head = <PageHead k="Borrow · BlinkCreditMarket · testnet" title="Borrow USDC against your receipt." sub={`Each ticker is its own isolated market. Post bv${R} as collateral, borrow test USDC, repay any time (repay is never blocked).`} />;
+  const head = <PageHead k={`Borrow · BlinkCreditMarket · ${NET}`} title="Borrow USDC against your receipt." sub={`Each ticker is its own isolated market. Post bv${R} as collateral, ${IS_MAIN ? "borrow USDC" : "borrow test USDC"}, repay any time (repay is never blocked).`} />;
   if (!s.address) return <>{head}<NeedWallet /></>;
   if (/^0x0+$/.test(d.market)) return <>{head}<p className="border border-rule p-6 text-sm text-moss">No {R} credit market on {d.label} yet. Deposits and redeems work; borrowing against bv{R} opens here once its market is deployed.</p></>;
 

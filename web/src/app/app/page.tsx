@@ -9,6 +9,7 @@ import { writeContract } from "wagmi/actions";
 import { showTx } from "@/components/tx-popup";
 import { ASSETS, setAsset } from "@/lib/assets";
 import { config, RH } from "@/lib/wagmi";
+import { IS_MAIN, NET } from "@/lib/net";
 import { assetsOn, DEC, fmt, logAct, reason, run as runTx, setDest, usd, useBlinkState, useDest } from "@/lib/onchain";
 
 const dripAbi = parseAbi(["function drip()"]);
@@ -50,7 +51,7 @@ export default function Deposit() {
 
   return (
     <>
-      <PageHead k="Deposit · one click · testnet" title="Put a stock token to work." sub="Pick a ticker and a destination. One signature locks the stock token on Robinhood Chain and lands a vault receipt on the chain you pick. Live contracts, test assets." />
+      <PageHead k={`Deposit · one click · ${NET}`} title="Put a stock token to work." sub={`Pick a ticker and a destination. One signature locks the stock token on Robinhood Chain and lands a vault receipt on the chain you pick. ${IS_MAIN ? "Live contracts, official stock tokens. Start small." : "Live contracts, test assets."}`} />
       {!s.address ? <NeedWallet /> : (
         <div className="grid gap-10 lg:grid-cols-[1.2fr_1fr]">
           <div className="space-y-8">

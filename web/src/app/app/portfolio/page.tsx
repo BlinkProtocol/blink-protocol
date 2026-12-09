@@ -5,6 +5,7 @@ import { readContract, writeContract } from "wagmi/actions";
 import { NeedWallet, PageHead } from "@/components/app-shell";
 import { adapterAbi, marketAbi, receiptAbi, vaultAbi } from "@/lib/abi";
 import { config, type ChainId } from "@/lib/wagmi";
+import { IS_MAIN, NET } from "@/lib/net";
 import { DestPicker } from "@/components/dest-picker";
 import { showTx } from "@/components/tx-popup";
 import { ccipUrl, chainName, fmt, logAct, reason, run, sharesToAssets, txUrl, usd, useActivity, useBlinkState, useDest, useChainActivity } from "@/lib/onchain";
@@ -55,7 +56,7 @@ export default function Portfolio() {
       }
       logAct({ label: `Redeem ${fmt(b, 18)} b${R} to Robinhood Chain`, chainId: BASE, hash: rc.transactionHash, msg: msg ?? undefined });
       setOut({ hash: rc.transactionHash, msg }); s.refetch();
-      showTx({ title: `${fmt(b, 18)} b${R} redeemed`, detail: `${d.label} · burned → CCIP to Robinhood Chain`, chainId: BASE, hash: rc.transactionHash, msg: msg ?? undefined, note: `${T} is released to your wallet on Robinhood Chain when CCIP delivers (~15–25 min on testnet).` });
+      showTx({ title: `${fmt(b, 18)} b${R} redeemed`, detail: `${d.label} · burned → CCIP to Robinhood Chain`, chainId: BASE, hash: rc.transactionHash, msg: msg ?? undefined, note: `${T} is released to your wallet on Robinhood Chain when CCIP delivers (${IS_MAIN ? "~15–40 min" : "~15–25 min on testnet"}).` });
     } catch (e) {
       setErr(reason(e));
     } finally {
@@ -65,7 +66,7 @@ export default function Portfolio() {
 
   return (
     <>
-      <PageHead k="Portfolio · testnet" title="What you have working." sub={`Read live from ${d.label} and Robinhood Chain for the connected wallet.`} />
+      <PageHead k={`Portfolio · ${NET}`} title="What you have working." sub={`Read live from ${d.label} and Robinhood Chain for the connected wallet.`} />
       <DestPicker />
       <div className="grid grid-cols-2 gap-px border border-rule bg-rule sm:grid-cols-4">
         {[
@@ -104,7 +105,7 @@ export default function Portfolio() {
       {err && <div className="mt-4 break-words border border-rust/50 px-4 py-3 font-mono text-xs text-rust">{err}</div>}
       {out && (
         <p className="mt-4 text-sm text-sage">
-          Sent. {T} is released on Robinhood Chain when CCIP delivers (~15–25 min on testnet).{" "}
+          Sent. {T} is released on Robinhood Chain when CCIP delivers ({IS_MAIN ? "~15–40 min" : "~15–25 min on testnet"}).{" "}
           <a href={txUrl(BASE, out.hash)} target="_blank" rel="noreferrer" className="link-u text-copper">tx ↗</a>
           {out.msg && <> · <a href={ccipUrl(out.msg)} target="_blank" rel="noreferrer" className="link-u text-copper">CCIP ↗</a></>}
         </p>

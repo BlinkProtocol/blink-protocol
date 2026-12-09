@@ -5,6 +5,7 @@ import { decodeEventLog, maxUint256, pad, parseUnits, toHex, erc20Abi, type Hex 
 import { getPublicClient, readContract, writeContract } from "wagmi/actions";
 import { adapterAbi, senderAbi } from "@/lib/abi";
 import { config, RH, type ChainId } from "@/lib/wagmi";
+import { IS_MAIN } from "@/lib/net";
 import type { AssetDest } from "@/lib/onchain";
 import { showTx } from "@/components/tx-popup";
 import { A, ccipUrl, logAct, reason, run, sleep, txUrl } from "@/lib/onchain";
@@ -13,7 +14,7 @@ type Live = "wait" | "live" | "done" | "fail";
 const steps = (to: string, t: string, r: string) => [
   { l: "Approve", d: `Let BlinkSender move your ${t}. Once per token.`, where: "Robinhood Chain" },
   { l: "Sign & lock", d: `One signature. ${t} enters BlinkLockbox and the CCIP message leaves.`, where: "BlinkSender" },
-  { l: "Carry", d: "Chainlink CCIP finalises the source block and delivers. Testnet takes ~15–25 min.", where: "CCIP" },
+  { l: "Carry", d: `Chainlink CCIP finalises the source block and delivers. ${IS_MAIN ? "Usually ~15–40 min." : "Testnet takes ~15–25 min."}`, where: "CCIP" },
   { l: "Mint & vault", d: `BlinkAdapter mints b${r} and deposits it to BlinkVault for you.`, where: to },
 ];
 
@@ -66,7 +67,7 @@ export function DepositModal({ open, onClose, amt, address, allowance, onDone, d
       setLockTx(rc.transactionHash); setMsgId(id);
       logAct({ label: `Deposit ${amt} ${T} to ${dest.name}`, chainId: RH, hash: rc.transactionHash, msg: id ?? undefined });
       mark(1, "done"); i = 2; mark(2, "live"); onDone();
-      showTx({ title: `${amt} ${T} locked`, detail: `Robinhood Chain · BlinkLockbox → CCIP to ${dest.label}`, chainId: RH, hash: rc.transactionHash, msg: id ?? undefined, note: `bv${R} lands on ${dest.name} when CCIP delivers (~15–25 min on testnet).` });
+      showTx({ title: `${amt} ${T} locked`, detail: `Robinhood Chain · BlinkLockbox → CCIP to ${dest.label}`, chainId: RH, hash: rc.transactionHash, msg: id ?? undefined, note: `bv${R} lands on ${dest.name} when CCIP delivers (${IS_MAIN ? "~15–40 min" : "~15–25 min on testnet"}).` });
 
       if (!id) throw new Error("No CCIP message id in receipt");
       const pc = getPublicClient(config, { chainId: D });

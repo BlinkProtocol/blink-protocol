@@ -1,6 +1,9 @@
-// JSON-RPC proxy for Robinhood Chain testnet. Some ISPs DNS-block *.chain.robinhood.com,
+// JSON-RPC proxy for Robinhood Chain. Some ISPs DNS-block *.chain.robinhood.com,
 // so the browser talks to this route and the server forwards. Read + broadcast only, no keys involved.
-const UPSTREAM = process.env.RH_RPC_UPSTREAM || "https://rpc.testnet.chain.robinhood.com";
+// RH_RPC_UPSTREAM (server-only env) overrides, e.g. a keyed provider URL; it never reaches the browser.
+import { IS_MAIN } from "@/lib/net";
+
+const UPSTREAM = process.env.RH_RPC_UPSTREAM || (IS_MAIN ? "https://rpc.mainnet.chain.robinhood.com" : "https://rpc.testnet.chain.robinhood.com");
 const ALLOWED = /^(eth_|net_version$|web3_clientVersion$)/;
 
 export async function POST(req: Request) {

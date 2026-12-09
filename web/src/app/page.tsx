@@ -4,12 +4,13 @@ import { Blocks, Cursor, Magnetic, Parallax, Scramble, Section, Tilt, Words } fr
 import { Lab } from "@/components/lab";
 import { ChainGrid } from "@/components/chain-grid";
 import { ReservesTableLive } from "@/components/reserves-table";
-import { POS } from "@/lib/assets.gen";
+import { POS } from "@/lib/assets.data";
+import { IS_MAIN, NET } from "@/lib/net";
 import { LIVE } from "@/lib/dests";
 
 // Tickers with a two-way end-to-end pass on at least one chain (registry-driven, never hand-typed).
 const liveList = LIVE.map((d) => d.name).join(LIVE.length > 2 ? ", " : " and ").replace(/, ([^,]*)$/, " and $1") + (LIVE.length > 1 ? " are" : " is");
-const TICKERS_LIVE = new Set(LIVE.map((d) => POS[d.key] ?? {}).flatMap((c) => Object.entries(c).filter(([, p]) => p.e2e === "two-way").map(([t]) => t))).size;
+const TICKERS_LIVE = new Set(LIVE.flatMap((d) => Object.entries(POS[d.key] ?? {}).filter(([, p]) => p.e2e === "two-way").map(([t]) => t))).size;
 import { JourneyChart } from "@/components/journey";
 import { Story } from "@/components/story";
 import { ContractsList } from "@/components/contracts-list";
@@ -66,7 +67,7 @@ function Hero() {
             Sign once. Blink locks your official Robinhood Chain stock token, puts a clearly labelled receipt into a vault on the chain you choose, and lets you borrow USDC against it.
           </p>
           <div className="mt-9 flex flex-wrap gap-x-8 gap-y-3 text-[15px] font-medium text-cream-hi">
-            <Magnetic><a href="#borrow" className="link-u">Try it on testnet ↓</a></Magnetic>
+            <Magnetic><a href={IS_MAIN ? "/app" : "#borrow"} className="link-u">{IS_MAIN ? "Open the app ↗" : "Try it on testnet ↓"}</a></Magnetic>
             <Magnetic><a href="#how" className="link-u decoration-sage/60">See how one click works ↗</a></Magnetic>
           </div>
           <dl className="mt-14 grid max-w-md grid-cols-3 border-t border-rule pt-5 text-sm">
@@ -121,7 +122,7 @@ function Chains() {
       <div className="mx-auto max-w-[1440px] px-6 py-24 lg:px-20">
         <div className="flex flex-wrap items-end justify-between gap-6">
           <h2 className="font-serif text-4xl font-medium tracking-tight text-cream-hi sm:text-5xl"><Words text="11 chains on the rail" /></h2>
-          <p className="max-w-sm text-sage">Ten EVM chains in the first wave. {liveList} live on testnet. Solana follows in wave two.</p>
+          <p className="max-w-sm text-sage">Ten EVM chains in the first wave. {liveList} live on {NET}. Solana follows in wave two.</p>
         </div>
         <ChainGrid />
       </div>
@@ -169,17 +170,21 @@ function IsNot() {
 
 function Launch() {
   const cells = [
-    { t: "Open the testnet app", d: "Deposit test stock tokens and watch the tracker run end to end.", a: "Open app ↗" },
+    IS_MAIN
+      ? { t: "Open the app", d: "Deposit an official stock token and watch the tracker run end to end.", a: "Open app ↗" }
+      : { t: "Open the testnet app", d: "Deposit test stock tokens and watch the tracker run end to end.", a: "Open app ↗" },
     { t: "Read the docs", d: "Contracts, receipt naming, risk parameters and the reserve invariant.", a: "Read docs ↗" },
     { t: "Watch the reserves", d: "Locked versus outstanding, per ticker, per chain.", a: "View reserves ↗" },
-    { t: "Before mainnet", d: "Mainnet opens only after independent audits and legal review are complete.", a: "Safety notes ↗" },
+    IS_MAIN
+      ? { t: "Safety first", d: "Conservative per-ticker caps, pause on every contract, and repay is never blocked. Start small.", a: "Safety notes ↗" }
+      : { t: "Before mainnet", d: "Mainnet opens only after independent audits and legal review are complete.", a: "Safety notes ↗" },
   ];
   return (
     <section id="launch" className="scroll-mt-16 border-b border-rule">
       <span id="docs" />
       <div className="mx-auto max-w-[1440px] px-6 py-24 lg:px-20">
         <h2 className="font-serif text-4xl font-medium tracking-tight text-cream-hi sm:text-5xl"><Words text="Start with one blink" /></h2>
-        <p className="mt-4 max-w-xl text-cream">Blink is on testnet. Try the full one-click flow with test assets before anything touches mainnet.</p>
+        <p className="mt-4 max-w-xl text-cream">{IS_MAIN ? "Blink is live on mainnet with conservative caps. Start with a small amount and watch it land." : "Blink is on testnet. Try the full one-click flow with test assets before anything touches mainnet."}</p>
         <Blocks className="mt-12 grid gap-x-14 sm:grid-cols-2">
           {cells.map((c) => (
             <Tilt key={c.t} max={5}><div className="h-full border-t border-rule px-4 py-7 transition-colors hover:bg-forest-2">
@@ -261,7 +266,7 @@ function Footer() {
           ))}
         </div>
         <p className="mt-16 max-w-3xl text-xs leading-relaxed text-moss">
-          Blink Protocol is the one-click equity vault rail for official tokenized stocks on Robinhood Chain. It is not a bridge product, not an official Robinhood token on other chains, and not a Chainlink or Robinhood partnership. bTICKER and bvTICKER are Blink receipts, not shares. Figures marked “Example” are illustrative. Testnet only; nothing here is an offer or investment advice.
+          Blink Protocol is the one-click equity vault rail for official tokenized stocks on Robinhood Chain. It is not a bridge product, not an official Robinhood token on other chains, and not a Chainlink or Robinhood partnership. bTICKER and bvTICKER are Blink receipts, not shares. Figures marked “Example” are illustrative. {IS_MAIN ? "Smart contracts carry risk; use at your own risk." : "Testnet only."} Nothing here is an offer or investment advice.
         </p>
         <div className="mt-8 border-t border-rule pt-6 text-xs text-moss">© 2026 Blink Protocol</div>
       </div>

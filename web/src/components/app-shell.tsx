@@ -5,6 +5,7 @@ import { useConnect, useConnection, useDisconnect } from "wagmi";
 import { Providers } from "@/components/providers";
 import { TxPopup } from "@/components/tx-popup";
 import { FAUCETS } from "@/lib/onchain";
+import { RH_NAME } from "@/lib/net";
 
 const TABS = [
   { l: "Deposit", h: "/app" },
@@ -85,7 +86,7 @@ export function NeedWallet() {
   return (
     <div className="border border-rule p-10 text-center">
       <p className="font-serif text-2xl text-cream-hi">Connect a wallet to continue.</p>
-      <p className="mx-auto mt-3 max-w-md text-sm text-sage">Any browser wallet works (MetaMask, Rabby, Coinbase Wallet). Blink adds Robinhood Chain Testnet and the destination chain for you.</p>
+      <p className="mx-auto mt-3 max-w-md text-sm text-sage">Any browser wallet works (MetaMask, Rabby, Coinbase Wallet). Blink adds {RH_NAME} and the destination chain for you.</p>
       <button disabled={isPending} onClick={() => connectors[0] && connect({ connector: connectors[0] })} className="mt-6 bg-cream px-6 py-3 text-sm font-medium text-forest hover:bg-copper disabled:opacity-60">{isPending ? "Check wallet…" : "Connect wallet"}</button>
       {!has && <p className="mt-4 text-sm text-copper">No browser wallet found. Install MetaMask or Rabby, then reload.</p>}
       {error && <p className="mt-4 text-sm text-rust">{error.message.split("\n")[0]}</p>}
@@ -94,6 +95,7 @@ export function NeedWallet() {
 }
 
 export function Faucets() {
+  if (!FAUCETS.length) return null;
   return (
     <div className="border border-rule">
       <div className="border-b border-rule px-6 py-4 font-mono text-[11px] uppercase tracking-[0.2em] text-moss">Test assets · free</div>

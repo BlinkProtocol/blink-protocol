@@ -1,5 +1,5 @@
 "use client";
-// Live testnet wiring: addresses, tx runner, revert-reason decoding, wallet state reads, activity log.
+// Live wiring: addresses, tx runner, revert-reason decoding, wallet state reads, activity log.
 import { useSyncExternalStore } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { BaseError, ContractFunctionRevertedError, erc20Abi, formatUnits, hexToString, zeroAddress, type Hash, type Hex } from "viem";
@@ -9,23 +9,25 @@ import { marketAbi, relayAbi, vaultAbi } from "./abi";
 import { config, RH, type ChainId } from "./wagmi";
 import { DEFAULT_DEST, DESTS, LIVE, destByName, destById, type Dest } from "./dests";
 import { assetBy, assetsOn, DEFAULT_ASSET, posOf, useAssetTicker, type Asset } from "./assets";
+import { IS_MAIN } from "./net";
 
-// Robinhood Chain side (source). Per-destination addresses live in ./dests; adapter..usdc below are Base Sepolia (canary).
-// Source of truth: contracts/deployments.testnet.txt
+// Robinhood Chain side (source). Per-destination addresses live in ./dests.
+// Source of truth: contracts/deployments/mainnet/rh.json (mainnet), contracts/deployments.testnet.txt (testnet).
+const RH_ADDR = IS_MAIN
+  ? { tsla: "0x322F0929c4625eD5bAd873c95208D54E1c003b2d", lockbox: "0x58bB4620cb7eAb15754aCE1528FE3De3770a7364", sender: "0x4DD72Ec8EfE9a43dcb6d9541f217eC65bAeFA604" }
+  : { tsla: "0xC9f9c86933092BbbfFF3CCb4b105A4A94bf3Bd4E", lockbox: "0x9E70c6E56FbFe9B2a3497EBa0b2f24265aBd1e8e", sender: "0xE5750Aa2a0Aa3a54C28f327f80250DC3cF1a0d24" };
 export const A = {
-  tsla: "0xC9f9c86933092BbbfFF3CCb4b105A4A94bf3Bd4E", // official TSLA stock token, Robinhood Chain testnet
-  lockbox: "0x9E70c6E56FbFe9B2a3497EBa0b2f24265aBd1e8e",
-  sender: "0xE5750Aa2a0Aa3a54C28f327f80250DC3cF1a0d24",
-  adapter: "0xF28F1207Ac74924fc857ed9b8D9E55Dc25CC1fD5",
-  receipt: "0x4854F35A8dD1C3e0B582D013b99682E2eb558479", // bTSLA
-  vault: "0x88A82CC170151bdA35e51D9b8064CB6d6B9De0b1", // bvTSLA
-  relay: "0x52d182e2C8A53E74E36760d3dA0391FA4e4E0ee7",
-  market: "0xccEbB599a233636158327d7338E81a8eFD3267a0",
-  usdc: "0x036CbD53842c5426634e7929541eC2318f3dCF7e", // Circle USDC, Base Sepolia
-} as const;
+  ...(RH_ADDR as { tsla: `0x${string}`; lockbox: `0x${string}`; sender: `0x${string}` }),
+  adapter: DEFAULT_DEST.adapter,
+  receipt: DEFAULT_DEST.receipt, // bTSLA
+  vault: DEFAULT_DEST.vault, // bvTSLA
+  relay: DEFAULT_DEST.relay,
+  market: DEFAULT_DEST.market,
+  usdc: DEFAULT_DEST.usdc,
+};
 export const DEC = { tsla: 18, shares: 21, usdc: 6, price: 8 } as const;
 
-const RH_EXPLORER = "https://explorer.testnet.chain.robinhood.com";
+export const RH_EXPLORER = IS_MAIN ? "https://robinhoodchain.blockscout.com" : "https://explorer.testnet.chain.robinhood.com";
 export const txUrl = (chainId: number, hash: string) => `${chainId === RH ? RH_EXPLORER : destById(chainId)?.explorer}/tx/${hash}`;
 export const ccipUrl = (id: string) => `https://ccip.chain.link/msg/${id}`;
 export const chainName = (id: number) => (id === RH ? "Robinhood Chain" : destById(id)?.label ?? `Chain ${id}`);
@@ -64,9 +66,9 @@ function useChain(): Dest {
 }
 export { DESTS };
 
-// faucets for chains not yet announced are hidden with them
+// faucets for chains not yet announced are hidden with them; mainnet has no faucets (real assets)
 const HIDDEN = DESTS.filter((d) => !LIVE.includes(d));
-export const FAUCETS = [
+export const FAUCETS = IS_MAIN ? [] : [
   { l: "Stock tokens + ETH on Robinhood Chain", h: "https://faucet.testnet.chain.robinhood.com", d: "Official faucet. 0.01 ETH and test stock tokens (TSLA, AMZN, PLTR, NFLX, AMD) every 24 h." },
   { l: "tANT on Robinhood Chain", h: "/app#tant", d: "Blink testnet stand-in for ANT, not a Robinhood token. Claim 5 per day from the Deposit page." },
   { l: "ETH on Base Sepolia", h: "https://console.optimism.io/faucet", d: "Pays the gas on Base." },
