@@ -6,6 +6,7 @@ import { Providers } from "@/components/providers";
 import { TxPopup } from "@/components/tx-popup";
 import { FAUCETS } from "@/lib/onchain";
 import { RH_NAME } from "@/lib/net";
+import { XHeaderLink } from "@/components/x-link";
 
 const TABS = [
   { l: "Deposit", h: "/app" },
@@ -56,6 +57,7 @@ function Shell({ children }: { children: React.ReactNode }) {
                 );
               })}
             </div>
+            <XHeaderLink />
             <WalletButton />
           </nav>
         </div>

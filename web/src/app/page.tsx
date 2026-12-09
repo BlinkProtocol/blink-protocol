@@ -14,6 +14,7 @@ const TICKERS_LIVE = new Set(LIVE.flatMap((d) => Object.entries(POS[d.key] ?? {}
 import { JourneyChart } from "@/components/journey";
 import { Story } from "@/components/story";
 import { ContractsList } from "@/components/contracts-list";
+import { X_URL, XHeaderLink, XIcon } from "@/components/x-link";
 
 const NAV = [
   { l: "How it works", h: "#how" },
@@ -44,11 +45,15 @@ function Nav() {
               {n.l}
             </a>
           ))}
+          <XHeaderLink />
           <a href="/app" className="flex items-center border-l border-rule bg-cream px-7 text-sm font-medium text-forest transition-colors hover:bg-copper">
             Launch app
           </a>
         </nav>
-        <a href="/app" className="flex items-center bg-cream px-5 text-sm font-medium text-forest md:hidden">Launch</a>
+        <div className="flex items-stretch md:hidden">
+          <XHeaderLink />
+          <a href="/app" className="flex items-center bg-cream px-5 text-sm font-medium text-forest">Launch</a>
+        </div>
       </div>
     </header>
   );
@@ -256,12 +261,25 @@ function Footer() {
         ))}
       </svg>
       <div className="relative mx-auto max-w-[1440px] px-6 py-16 lg:px-20">
-        <Logo />
+        <div className="flex items-center justify-between gap-6">
+          <Logo />
+          <a href={X_URL} target="_blank" rel="noreferrer" aria-label="Blink on X" className="flex items-center gap-2 text-sm text-cream transition-colors hover:text-copper">
+            <XIcon /> @blinkprotocoll
+          </a>
+        </div>
         <div className="mt-12 grid grid-cols-2 gap-10 sm:grid-cols-4 lg:max-w-3xl">
           {cols.map((c) => (
             <div key={c.h}>
               <div className="text-xs text-moss">{c.h}</div>
-              <ul className="mt-4 space-y-2.5 text-sm text-cream">{c.l.map((x) => <li key={x}><a href={x === "Contracts" ? "#contracts" : "#"} className="hover:text-copper">{x}</a></li>)}</ul>
+              <ul className="mt-4 space-y-2.5 text-sm text-cream">{c.l.map((x) => (
+                <li key={x}>
+                  {x === "X" ? (
+                    <a href={X_URL} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 hover:text-copper"><XIcon className="h-3.5 w-3.5" /> X ↗</a>
+                  ) : (
+                    <a href={x === "Contracts" ? "#contracts" : "#"} className="hover:text-copper">{x}</a>
+                  )}
+                </li>
+              ))}</ul>
             </div>
           ))}
         </div>
