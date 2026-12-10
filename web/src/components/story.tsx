@@ -39,7 +39,7 @@ function ArtCarry() {
       </circle>
       <rect x="10" y="140" width="22" height="22" fill="#b8573a" />
       <rect x="210" y="20" width="22" height="22" fill="#e9e6da" />
-      <text x="120" y="172" textAnchor="middle" fontFamily="var(--font-mono)" fontSize="9" fill="#93a49a" letterSpacing="2">192-BYTE MESSAGE</text>
+      <text x="120" y="172" textAnchor="middle" fontFamily="var(--font-mono)" fontSize="9" fill="#93a49a" letterSpacing="2">256-BYTE MESSAGE</text>
     </svg>
   );
 }
@@ -70,7 +70,7 @@ function ArtVault() {
 const STEPS = [
   { k: "Sign", where: "Robinhood Chain", t: "You sign once.", d: "Pick a ticker, an amount and a destination chain. One signature on Robinhood Chain starts the whole trip — no second wallet pop-up later.", status: "SIGNATURE RECEIVED", Art: ArtSign },
   { k: "Lock", where: "BlinkLockbox", t: "The official token stays home.", d: "Your TSLA is held one-for-one in BlinkLockbox on Robinhood Chain. It never leaves; every receipt anywhere is backed by it.", status: "LOCKED ≥ OUTSTANDING + IN-FLIGHT", Art: ArtLock },
-  { k: "Carry", where: "Chainlink CCIP", t: "A message crosses, not the stock.", d: "Chainlink CCIP carries a single 192-byte instruction to the chain you chose. The tracker shows it in flight.", status: "MESSAGE IN FLIGHT", Art: ArtCarry },
+  { k: "Carry", where: "Chainlink CCIP", t: "A message crosses, not the stock.", d: "Chainlink CCIP carries a single 256-byte message to the chain you chose. The tracker shows it in flight.", status: "MESSAGE IN FLIGHT", Art: ArtCarry },
   { k: "Mint", where: "Base", t: "A receipt, clearly labelled.", d: "The Blink adapter mints bTSLA — a Blink receipt, never presented as TSLA itself or as a Robinhood token.", status: "bTSLA MINTED", Art: ArtMint },
   { k: "Vault", where: "BlinkVault → BlinkCreditMarket", t: "Now it works for you.", d: "The receipt is deposited straight into a Blink vault as bvTSLA. Hold it, or borrow USDC in that ticker’s own isolated market.", status: "bvTSLA IN VAULT · READY TO BORROW", Art: ArtVault },
 ];

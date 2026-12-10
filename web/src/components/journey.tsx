@@ -38,7 +38,7 @@ export function JourneyChart() {
   const hot = useTransform(scrollYProgress, [0.7, 0.98], [0, 1]);
   const sig = useTransform(scrollYProgress, [0.2, 0.3], [0, 1]);
   const [hov, setHov] = useState<number | null>(null);
-  const tip = ["Your official stock token, untouched.", "One signature locks it 1:1 on Robinhood Chain.", "A 192-byte message mints a labelled receipt.", "The receipt goes straight into a Blink vault.", "Borrow USDC in that ticker’s isolated market."];
+  const tip = ["Your official stock token, untouched.", "One signature locks it 1:1 on Robinhood Chain.", "A 256-byte message mints a labelled receipt.", "The receipt goes straight into a Blink vault.", "Borrow USDC in that ticker’s isolated market."];
 
   return (
     <div ref={ref} className="mt-14 overflow-x-auto">
