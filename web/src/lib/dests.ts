@@ -73,7 +73,7 @@ export const DESTS: Dest[] = IS_MAIN ? MAINNET : TESTNET;
 
 // Chains announced publicly. Others stay deployed + working, hidden from the UI until announced (daily roll-out to launch).
 // To announce a chain: add its key here. Only chains with `live: true` can be shown.
-export const ANNOUNCED = new Set(["base", "ethereum"]);
+export const ANNOUNCED = new Set(["base", "ethereum", "arbitrum", "avalanche", "monad"]);
 
 export const LIVE = DESTS.filter((d) => d.live && ANNOUNCED.has(d.key));
 export const destByName = (n: string) => DESTS.find((d) => d.name === n);

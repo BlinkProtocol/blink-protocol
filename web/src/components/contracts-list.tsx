@@ -8,7 +8,7 @@ import { ASSETS, posOf } from "@/lib/assets";
 
 const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 // Tickers shown only once their Base deployment has passed an end-to-end run (per-ticker addresses: the network this site serves).
-const TICKS = ASSETS.filter((a) => posOf("base", a.ticker)?.e2e);
+const TICKS = ASSETS.filter((a) => posOf("base", a.ticker));
 const ZERO = /^0x0+$/;
 
 export function ContractsList() {

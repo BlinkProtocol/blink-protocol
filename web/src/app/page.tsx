@@ -4,13 +4,15 @@ import { Blocks, Cursor, Magnetic, Parallax, Scramble, Section, Tilt, Words } fr
 import { Lab } from "@/components/lab";
 import { ChainGrid } from "@/components/chain-grid";
 import { ReservesTableLive } from "@/components/reserves-table";
+import { CrossingDemo } from "@/components/crossing-demo";
 import { POS } from "@/lib/assets.data";
+import { isOpen } from "@/lib/assets.data";
 import { IS_MAIN, NET } from "@/lib/net";
 import { LIVE } from "@/lib/dests";
 
 // Tickers with a two-way end-to-end pass on at least one chain (registry-driven, never hand-typed).
 const liveList = LIVE.map((d) => d.name).join(LIVE.length > 2 ? ", " : " and ").replace(/, ([^,]*)$/, " and $1") + (LIVE.length > 1 ? " are" : " is");
-const TICKERS_LIVE = new Set(LIVE.flatMap((d) => Object.entries(POS[d.key] ?? {}).filter(([, p]) => p.e2e === "two-way").map(([t]) => t))).size;
+const TICKERS_LIVE = new Set(LIVE.flatMap((d) => Object.entries(POS[d.key] ?? {}).filter(([t, p]) => isOpen(p, t)).map(([t]) => t))).size;
 import { JourneyChart } from "@/components/journey";
 import { Story } from "@/components/story";
 import { ContractsList } from "@/components/contracts-list";
@@ -89,6 +91,20 @@ function Hero() {
   );
 }
 
+function Crossing() {
+  return (
+    <section id="crossing" className="scroll-mt-16 border-b border-rule">
+      <div className="mx-auto max-w-[1440px] px-6 py-24 lg:px-20">
+        <div className="flex flex-wrap items-end justify-between gap-6">
+          <h2 className="font-serif text-4xl font-medium tracking-tight text-cream-hi sm:text-5xl"><Words text="One crossing," accent="drawn out" /></h2>
+          <p className="max-w-sm text-sage">The stock token stays locked on Robinhood Chain. What lands on the other side is a receipt, and it can always walk back home.</p>
+        </div>
+        <div className="mt-12"><CrossingDemo /></div>
+      </div>
+    </section>
+  );
+}
+
 function Journey() {
   return (
     <section className="border-b border-rule">
@@ -148,7 +164,7 @@ function Reserves() {
             {/* invariant */}locked <span className="text-copper">≥</span> outstanding + in-flight
           </p>
         </div>
-        <ReservesTableLive />
+        <ReservesTableLive preview={6} />
       </div>
     </section>
   );
@@ -299,6 +315,7 @@ export default function Home() {
       <Nav />
       <main className="overflow-x-clip">
         <Section><Hero /></Section>
+        <Section><Crossing /></Section>
         <Section><Journey /></Section>
         <Story />
         <Section><Product /></Section>

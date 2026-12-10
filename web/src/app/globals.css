@@ -53,9 +53,20 @@ body {
 @keyframes blinkdot { 0%, 92%, 100% { opacity: 1; } 95% { opacity: 0.1; } }
 .blinkdot { animation: blinkdot 3.2s infinite; }
 
+/* crossing scene: blinking eyes, walking legs, drifting water */
+@keyframes blinkeye { 0%, 88%, 100% { transform: scaleY(1); } 92% { transform: scaleY(0.08); } }
+.blinkeye { animation: blinkeye 3.6s infinite; transform-box: fill-box; transform-origin: center !important; }
+@keyframes legs { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(14deg); } }
+.legs { animation: legs .28s infinite; transform-box: fill-box; transform-origin: 50% 0; }
+@keyframes drift { to { stroke-dashoffset: -40; } }
+.drift { animation: drift 2.4s linear infinite; }
+.drift-slow { animation: drift 4s linear infinite reverse; }
+
 @media (prefers-reduced-motion: reduce) {
   .draw { animation: none; stroke-dashoffset: 0; }
   .blinkdot { animation: none; }
+  .blinkeye { animation-duration: 9s; }
+  .legs, .drift, .drift-slow { animation: none; }
 }
 
 /* stop decorative overflow (moving dot, footer art) from creating a sideways scroll; clip keeps sticky working */

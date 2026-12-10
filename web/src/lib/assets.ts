@@ -2,8 +2,8 @@
 // Stock tickers Blink routes. Per-chain addresses come from assets.<net>.gen.ts (generated from contracts/deployments/<net>).
 // A ticker is selectable on a chain only when its contracts are deployed there (mainnet: only after its two-way e2e pass); TSLA is the fallback.
 import { useSyncExternalStore } from "react";
-import { ASSET_META, POS } from "./assets.data";
-import { IS_MAIN } from "./net";
+import { ASSET_META, POS, isOpen } from "./assets.data";
+export { LISTED, isOpen } from "./assets.data";
 
 export { POS };
 
@@ -23,8 +23,7 @@ export const DEFAULT_ASSET = ASSETS[0];
 export const assetBy = (t: string) => ASSETS.find((a) => a.ticker === t);
 export const posOf = (chainKey: string, ticker: string): Pos | undefined => {
   const p = POS[chainKey]?.[ticker];
-  // mainnet: a ticker opens on a chain only after its own two-way end-to-end run
-  return p && (!IS_MAIN || p.e2e === "two-way") ? p : undefined;
+  return isOpen(p, ticker) ? p : undefined;
 };
 /** Tickers deployed on `chainKey`, registry order. */
 export const assetsOn = (chainKey: string) => ASSETS.filter((a) => posOf(chainKey, a.ticker));

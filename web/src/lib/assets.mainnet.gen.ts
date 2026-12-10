@@ -31,6 +31,12 @@ export const ASSET_META: AssetMeta[] = [
     "name": "AMD",
     "rh": "0x86923f96303D656E4aa86D9d42D1e57ad2023fdC",
     "official": true
+  },
+  {
+    "ticker": "ANT",
+    "name": "Anthropic",
+    "rh": "0xbbB6c29bCc3a1028A2B54310DF73F4F7A3bcB373",
+    "official": true
   }
 ];
 
@@ -75,6 +81,14 @@ export const POS: Record<string, Record<string, Pos>> = {
       "market": "0xe30cb3a8242e17bf1141ddeab96157ea96667403",
       "deployBlock": 531503693,
       "e2e": ""
+    },
+    "ANT": {
+      "receipt": "0x80a60d98dd818dac98b506a927831f9f8d361bd7",
+      "vault": "0xf0dd0f75439ee315a82504c5a3abfc8be5223104",
+      "relay": "0x9bb7a92b660d883bfd6cba6280341de700d7b6d9",
+      "market": "0xe1137372700ba36a3219148376789907893ece4c",
+      "deployBlock": 531722453,
+      "e2e": ""
     }
   },
   "avalanche": {
@@ -117,6 +131,14 @@ export const POS: Record<string, Record<string, Pos>> = {
       "market": "0xe30cb3a8242e17bf1141ddeab96157ea96667403",
       "deployBlock": 102594903,
       "e2e": ""
+    },
+    "ANT": {
+      "receipt": "0x80a60d98dd818dac98b506a927831f9f8d361bd7",
+      "vault": "0xf0dd0f75439ee315a82504c5a3abfc8be5223104",
+      "relay": "0x9bb7a92b660d883bfd6cba6280341de700d7b6d9",
+      "market": "0xe1137372700ba36a3219148376789907893ece4c",
+      "deployBlock": 102659227,
+      "e2e": ""
     }
   },
   "base": {
@@ -158,6 +180,14 @@ export const POS: Record<string, Record<string, Pos>> = {
       "relay": "0x74dc78172142ece5d0fcf5074c73c6bbf4c9fc5c",
       "market": "0xe30cb3a8242e17bf1141ddeab96157ea96667403",
       "deployBlock": 67826676,
+      "e2e": ""
+    },
+    "ANT": {
+      "receipt": "0x80a60d98dd818dac98b506a927831f9f8d361bd7",
+      "vault": "0xf0dd0f75439ee315a82504c5a3abfc8be5223104",
+      "relay": "0x9bb7a92b660d883bfd6cba6280341de700d7b6d9",
+      "market": "0xe1137372700ba36a3219148376789907893ece4c",
+      "deployBlock": 68145286,
       "e2e": ""
     }
   },

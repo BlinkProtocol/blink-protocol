@@ -26,5 +26,12 @@
     "priceRelay": "0x74dc78172142ece5d0fcf5074c73c6bbf4c9fc5c",
     "creditMarket": "0xe30cb3a8242e17bf1141ddeab96157ea96667403",
     "deployBlock": 531503693
+  },
+  "ANT": {
+    "receipt": "0x80a60d98dd818dac98b506a927831f9f8d361bd7",
+    "vault": "0xf0dd0f75439ee315a82504c5a3abfc8be5223104",
+    "priceRelay": "0x9bb7a92b660d883bfd6cba6280341de700d7b6d9",
+    "creditMarket": "0xe1137372700ba36a3219148376789907893ece4c",
+    "deployBlock": 531722453
   }
 }

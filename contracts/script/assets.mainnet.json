@@ -1,9 +1,39 @@
 {
-  "_note": "Official Robinhood Stock Tokens on Robinhood Chain mainnet (4663). Addresses from docs.robinhood.com/chain/contracts (canonical list, 8 Dec 2026); symbol()/decimals() = ticker/18 checked on-chain. ANT is official too but is held from routing until the legal call (hold=true).",
-  "TSLA": { "name": "Tesla", "rhToken": "0x322F0929c4625eD5bAd873c95208D54E1c003b2d", "official": true, "price": "TSLA" },
-  "AMZN": { "name": "Amazon", "rhToken": "0x12f190a9F9d7D37a250758b26824B97CE941bF54", "official": true, "price": "AMZN" },
-  "PLTR": { "name": "Palantir", "rhToken": "0x894E1EC2D74FFE5AEF8Dc8A9e84686acCB964F2A", "official": true, "price": "PLTR" },
-  "NFLX": { "name": "Netflix", "rhToken": "0xE0444EF8BF4eD74f74FD73686e2ddF4C1c5591E8", "official": true, "price": "NFLX" },
-  "AMD": { "name": "AMD", "rhToken": "0x86923f96303D656E4aa86D9d42D1e57ad2023fdC", "official": true, "price": "AMD" },
-  "ANT": { "name": "Anthropic", "rhToken": "0xbbB6c29bCc3a1028A2B54310DF73F4F7A3bcB373", "official": true, "price": "ANT", "hold": true }
+  "_note": "Official Robinhood Stock Tokens on Robinhood Chain mainnet (4663). Addresses from docs.robinhood.com/chain/contracts (canonical list, 8 Dec 2026); symbol()/decimals() = ticker/18 checked on-chain. ANT opened 9 Dec 2026, deposit-only until a price feed exists (borrow gate stays closed).",
+  "TSLA": {
+    "name": "Tesla",
+    "rhToken": "0x322F0929c4625eD5bAd873c95208D54E1c003b2d",
+    "official": true,
+    "price": "TSLA"
+  },
+  "AMZN": {
+    "name": "Amazon",
+    "rhToken": "0x12f190a9F9d7D37a250758b26824B97CE941bF54",
+    "official": true,
+    "price": "AMZN"
+  },
+  "PLTR": {
+    "name": "Palantir",
+    "rhToken": "0x894E1EC2D74FFE5AEF8Dc8A9e84686acCB964F2A",
+    "official": true,
+    "price": "PLTR"
+  },
+  "NFLX": {
+    "name": "Netflix",
+    "rhToken": "0xE0444EF8BF4eD74f74FD73686e2ddF4C1c5591E8",
+    "official": true,
+    "price": "NFLX"
+  },
+  "AMD": {
+    "name": "AMD",
+    "rhToken": "0x86923f96303D656E4aa86D9d42D1e57ad2023fdC",
+    "official": true,
+    "price": "AMD"
+  },
+  "ANT": {
+    "name": "Anthropic",
+    "rhToken": "0xbbB6c29bCc3a1028A2B54310DF73F4F7A3bcB373",
+    "official": true,
+    "price": "ANT"
+  }
 }

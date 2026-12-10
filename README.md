@@ -87,6 +87,17 @@ Robinhood Chain mainnet (chain id 4663). Full list per chain and ticker: [`contr
 | Ethereum | BlinkAdapter | [`0xf28f…1fd5`](https://etherscan.io/address/0xf28f1207ac74924fc857ed9b8d9e55dc25cc1fd5) |
 | Ethereum | bTSLA receipt | [`0x4854…8479`](https://etherscan.io/address/0x4854f35a8dd1c3e0b582d013b99682e2eb558479) |
 | Ethereum | bvTSLA vault | [`0x88a8…e0b1`](https://etherscan.io/address/0x88a82cc170151bda35e51d9b8064cb6d6b9de0b1) |
+| Arbitrum One | BlinkAdapter | [`0xf28f…1fd5`](https://arbiscan.io/address/0xf28f1207ac74924fc857ed9b8d9e55dc25cc1fd5) |
+| Avalanche C-Chain | BlinkAdapter | [`0xf28f…1fd5`](https://snowtrace.io/address/0xf28f1207ac74924fc857ed9b8d9e55dc25cc1fd5) |
+| Monad | BlinkAdapter | [`0xf28f…1fd5`](https://monadscan.com/address/0xf28f1207ac74924fc857ed9b8d9e55dc25cc1fd5) |
+
+Live destinations: Base, Ethereum, Arbitrum One, Avalanche C-Chain and Monad. The adapter, receipt and vault contracts sit at the same address on every chain.
+
+| Ticker | Base | Arbitrum One | Avalanche C-Chain | Ethereum | Monad |
+|---|---|---|---|---|---|
+| TSLA | ✓ | ✓ | ✓ | ✓ | ✓ |
+| AMZN, PLTR, NFLX, AMD | ✓ | ✓ | ✓ | | |
+| ANT (deposit only, no price feed yet) | ✓ | ✓ | ✓ | | |
 
 ## Launch parameters
 

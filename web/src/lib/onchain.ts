@@ -14,7 +14,7 @@ import { IS_MAIN } from "./net";
 // Robinhood Chain side (source). Per-destination addresses live in ./dests.
 // Source of truth: contracts/deployments/mainnet/rh.json (mainnet), contracts/deployments.testnet.txt (testnet).
 const RH_ADDR = IS_MAIN
-  ? { tsla: "0x322F0929c4625eD5bAd873c95208D54E1c003b2d", lockbox: "0x58bB4620cb7eAb15754aCE1528FE3De3770a7364", sender: "0x4DD72Ec8EfE9a43dcb6d9541f217eC65bAeFA604" }
+  ? { tsla: "0x322F0929c4625eD5bAd873c95208D54E1c003b2d", lockbox: "0x58BB4620Cb7eAb15754Ace1528FE3de3770a7364", sender: "0x4dd72eC8EFe9A43dCB6d9541F217ec65baeFA604" }
   : { tsla: "0xC9f9c86933092BbbfFF3CCb4b105A4A94bf3Bd4E", lockbox: "0x9E70c6E56FbFe9B2a3497EBa0b2f24265aBd1e8e", sender: "0xE5750Aa2a0Aa3a54C28f327f80250DC3cF1a0d24" };
 export const A = {
   ...(RH_ADDR as { tsla: `0x${string}`; lockbox: `0x${string}`; sender: `0x${string}` }),
