@@ -12,7 +12,7 @@ import { RH } from "@/lib/wagmi";
 import { RH_NAME } from "@/lib/net";
 import { LIVE } from "@/lib/dests";
 import { ASSETS, posOf, type Asset } from "@/lib/assets";
-import { COMING } from "@/lib/stocks";
+import { COMING, LAUNCH_LIVE } from "@/lib/stocks";
 import { StockLogo } from "./stock-logo";
 
 const f = (n: number) => n.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 4 });
@@ -105,8 +105,10 @@ export function ReservesTable({ preview }: { preview?: number }) {
       {ON.map((a) => <Row key={a.ticker} a={a} open={open === a.ticker} onToggle={() => setOpen((o) => (o === a.ticker ? null : a.ticker))} />)}
       {shown.map((a) => (
         <div key={a.ticker} className="grid grid-cols-4 border-b border-rule px-5 py-4 text-sm last:border-b-0">
-          <span className="flex min-w-0 items-center gap-3 font-serif text-lg text-cream-hi/60"><StockLogo ticker={a.ticker} size={28} dim /><span className="truncate">{a.label} <span className="font-sans text-xs text-moss">{a.name}</span></span></span><span className="text-right text-moss/60">—</span><span className="text-right text-moss/60">—</span>
-          <span className="text-right font-mono text-[10px] uppercase tracking-widest text-moss">Coming soon</span>
+          <span className={`flex min-w-0 items-center gap-3 font-serif text-lg ${LAUNCH_LIVE.has(a.ticker) ? "text-cream-hi" : "text-cream-hi/60"}`}><StockLogo ticker={a.ticker} size={28} dim={!LAUNCH_LIVE.has(a.ticker)} /><span className="truncate">{a.label} <span className="font-sans text-xs text-moss">{a.name}</span></span></span><span className="text-right text-moss/60">—</span><span className="text-right text-moss/60">—</span>
+          {LAUNCH_LIVE.has(a.ticker)
+            ? <span className="text-right font-mono text-[10px] uppercase tracking-widest text-copper">Live</span>
+            : <span className="text-right font-mono text-[10px] uppercase tracking-widest text-moss">Coming soon</span>}
         </div>
       ))}
       {preview && total > preview && (

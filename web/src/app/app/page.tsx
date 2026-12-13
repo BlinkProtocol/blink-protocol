@@ -11,7 +11,7 @@ import { StockLogo } from "@/components/stock-logo";
 import { showTx } from "@/components/tx-popup";
 import { adapterAbi, receiptAbi, senderAbi, vaultAbi } from "@/lib/abi";
 import { ASSETS, setAsset } from "@/lib/assets";
-import { COMING } from "@/lib/stocks";
+import { COMING, LAUNCH_LIVE } from "@/lib/stocks";
 import { config, RH, type ChainId } from "@/lib/wagmi";
 import { IS_MAIN, NET, RH_NAME } from "@/lib/net";
 import { A, assetsOn, ccipUrl, fmt, logAct, reason, run as runTx, setDest, sharesToAssets, txUrl, usd, useBlinkState, useDest } from "@/lib/onchain";
@@ -276,7 +276,7 @@ function TokenPick({ ticker, label, sub, destKey, destName }: { ticker: string; 
             <li key={c.ticker} className="flex cursor-not-allowed items-center gap-3 px-4 py-2.5 opacity-55">
               <StockLogo ticker={c.ticker} size={26} dim />
               <span className="flex-1 text-cream-hi">{c.ticker} <span className="text-xs text-moss">{c.name}</span></span>
-              <span className="font-mono text-[9px] uppercase tracking-widest text-moss">Soon</span>
+              <span className={`font-mono text-[9px] uppercase tracking-widest ${LAUNCH_LIVE.has(c.ticker) ? "text-copper" : "text-moss"}`}>{LAUNCH_LIVE.has(c.ticker) ? "Live" : "Soon"}</span>
             </li>
           ))}
         </ul>

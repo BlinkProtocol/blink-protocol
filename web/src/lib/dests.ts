@@ -1,7 +1,7 @@
 // Destination chains Blink is deployed on. Source of truth: contracts/deployments/<net>/<key>.json.
 // `live` flips to true only after a two-way end-to-end test passed (RH -> bvTSLA -> redeem -> TSLA back on RH).
 import {
-  arbitrum, arbitrumSepolia, avalanche, avalancheFuji, base, baseSepolia, mainnet, monad, monadTestnet, polygonAmoy, sepolia,
+  arbitrum, arbitrumSepolia, avalanche, avalancheFuji, base, baseSepolia, hyperEvm, mainnet, monad, monadTestnet, polygonAmoy, sepolia,
 } from "viem/chains";
 import { IS_MAIN } from "./net";
 
@@ -67,13 +67,18 @@ const MAINNET: Dest[] = [
   { key: "arbitrum", name: "Arbitrum", label: "Arbitrum One", id: arbitrum.id, selector: BigInt("4949039107694359620"), ...SAME_MAIN, usdc: "0xaf88d065e77c8cC2239327C5EDb3A432268e5831", explorer: "https://arbiscan.io", rpc: "https://arb1.arbitrum.io/rpc", deployBlock: BigInt(531444865), live: true },
   { key: "avalanche", name: "Avalanche", label: "Avalanche C-Chain", id: avalanche.id, selector: BigInt("6433500567565415381"), ...SAME_MAIN, usdc: "0xB97EF9Ef8734C71904D8002F8b6Bc66Dd9c48a6E", explorer: "https://snowtrace.io", rpc: "https://avalanche-c-chain-rpc.publicnode.com", deployBlock: BigInt(102576884), logRange: 10000, live: true },
   { key: "monad", name: "Monad", label: "Monad", id: monad.id, selector: BigInt("8481857512324358265"), ...SAME_MAIN, usdc: "0x754704Bc059F8C67012fEd69BC8A327a5aafb603", explorer: "https://monadscan.com", rpc: "https://rpc.monad.xyz", deployBlock: BigInt(129034328), logRange: 100, live: true },
+  // HyperEVM: deployed 12 Dec 2026 (deployments/mainnet/hyperevm.json, same addresses). Public RPC is rate-limited (~100 req/min).
+  {
+    key: "hyperevm", name: "HyperEVM", label: "HyperEVM", id: hyperEvm.id, selector: BigInt("2442541497099098535"), ...SAME_MAIN,
+    usdc: "0xb88339CB7199b77E23DB6E890353E22632Ba630f", explorer: "https://hyperevmscan.io", rpc: "https://rpc.hyperliquid.xyz/evm", deployBlock: BigInt(53796726), logRange: 200, live: true,
+  },
 ];
 
 export const DESTS: Dest[] = IS_MAIN ? MAINNET : TESTNET;
 
 // Chains announced publicly. Others stay deployed + working, hidden from the UI until announced (daily roll-out to launch).
 // To announce a chain: add its key here. Only chains with `live: true` can be shown.
-export const ANNOUNCED = new Set(["base", "ethereum", "arbitrum", "avalanche", "monad"]);
+export const ANNOUNCED = new Set(["base", "ethereum", "arbitrum", "avalanche", "monad", "hyperevm"]);
 
 export const LIVE = DESTS.filter((d) => d.live && ANNOUNCED.has(d.key));
 export const destByName = (n: string) => DESTS.find((d) => d.name === n);

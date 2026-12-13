@@ -201,6 +201,56 @@ export const POS: Record<string, Record<string, Pos>> = {
       "e2e": "two-way"
     }
   },
+  "hyperevm": {
+    "TSLA": {
+      "receipt": "0x4854f35a8dd1c3e0b582d013b99682e2eb558479",
+      "vault": "0x88a82cc170151bda35e51d9b8064cb6d6b9de0b1",
+      "relay": "0x52d182e2c8a53e74e36760d3da0391fa4e4e0ee7",
+      "market": "0xccebb599a233636158327d7338e81a8efd3267a0",
+      "deployBlock": 53796726,
+      "e2e": ""
+    },
+    "AMZN": {
+      "receipt": "0xe904f4c76d5e286ec0f684731a14ef0117999212",
+      "vault": "0x48b715816b46b963e50c241a0c5a0cb2773e4bad",
+      "relay": "0x5f214bf8e5f227b28e5ff798f48b2d1497842afc",
+      "market": "0x604b51a2a0a770f1663f94d30ab93ea886538970",
+      "deployBlock": 53796774,
+      "e2e": ""
+    },
+    "PLTR": {
+      "receipt": "0x9d2cb09dc5e5d00c1afa86dbd0dd112352d4eb62",
+      "vault": "0x2673a7cfad034838ef504cc010c2979dd10ddf40",
+      "relay": "0xb5aa2b6a4fd7a85a07f7911a8c7b4f53c6fe32bc",
+      "market": "0x4a4c667953f050ae7127f1ce111e4c9107bdd321",
+      "deployBlock": 53796821,
+      "e2e": ""
+    },
+    "NFLX": {
+      "receipt": "0x93c5eb8a6f2fee7527d4d38cba9478e124177436",
+      "vault": "0x676cf01c8fdbca97a40f1cb1c6d01b3724ab8b51",
+      "relay": "0xe95b1cea5fb59bd668231f96e371917bb9405d67",
+      "market": "0x753812899d3017ed004d660c08493c335feab6ad",
+      "deployBlock": 53796865,
+      "e2e": ""
+    },
+    "AMD": {
+      "receipt": "0xf65b6b1e200717934bcb5e828ca7bb317cd932a3",
+      "vault": "0x43a2f35da88e66c1a00ccd4661e68e858780c74d",
+      "relay": "0x74dc78172142ece5d0fcf5074c73c6bbf4c9fc5c",
+      "market": "0xe30cb3a8242e17bf1141ddeab96157ea96667403",
+      "deployBlock": 53796906,
+      "e2e": ""
+    },
+    "ANT": {
+      "receipt": "0xc08eed4a699f9b10de93bbcff01ef5db5df2d765",
+      "vault": "0x733e45e29be9f2cf65abdba43ba2c95254897413",
+      "relay": "0xf0dd0f75439ee315a82504c5a3abfc8be5223104",
+      "market": "0x18c0a322acc76d10d1c89de7eb158cccbd3439f9",
+      "deployBlock": 53796980,
+      "e2e": ""
+    }
+  },
   "monad": {
     "TSLA": {
       "receipt": "0x4854f35a8dd1c3e0b582d013b99682e2eb558479",
