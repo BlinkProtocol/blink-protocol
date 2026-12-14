@@ -146,10 +146,43 @@ async function pullRpc(d: Dest): Promise<Raw[]> {
   return out;
 }
 
+// In-memory cache (per server instance): fresh for 60 s, then served stale while one refresh runs in the background.
+// Entries older than MAX_STALE are recomputed inline so the feed never shows very old data. Failed refreshes keep the last good copy.
+type Payload = { items: ActivityItem[]; failed: unknown[] };
+const FRESH = 60_000, MAX_STALE = 10 * 60_000, MAX_KEYS = 500;
+const cache = new Map<string, { at: number; data: Payload }>();
+
+const inflight = new Map<string, Promise<Payload>>();
+
+function refresh(key: string): Promise<Payload> {
+  const running = inflight.get(key);
+  if (running) return running;
+  const p = build(key || undefined)
+    .then((data) => {
+      if (cache.size >= MAX_KEYS && !cache.has(key)) cache.delete(cache.keys().next().value!);
+      cache.set(key, { at: Date.now(), data });
+      return data;
+    })
+    .finally(() => inflight.delete(key));
+  inflight.set(key, p);
+  return p;
+}
+
 export async function GET(req: Request) {
   await connection();
   const user = new URL(req.url).searchParams.get("user")?.toLowerCase();
   if (user && !/^0x[0-9a-f]{40}$/.test(user)) return Response.json({ error: "bad user" }, { status: 400 });
+  const key = user ?? "";
+  const hit = cache.get(key);
+  const age = hit ? Date.now() - hit.at : Infinity;
+  let data: Payload, state: string;
+  if (hit && age < FRESH) { data = hit.data; state = "HIT"; }
+  else if (hit && age < MAX_STALE) { data = hit.data; state = "STALE"; refresh(key).catch(() => {}); }
+  else { data = await refresh(key); state = "MISS"; }
+  return Response.json(data, { headers: { "cache-control": "public, max-age=10, stale-while-revalidate=50", "x-blink-cache": state } });
+}
+
+async function build(user?: string): Promise<Payload> {
   const viaRpc = LIVE.filter((d) => !BLOCKSCOUT[d.id]);
   const rhRpc = !RH_EXPLORER;
   const res = await Promise.allSettled([...SOURCES.map(pull), ...viaRpc.map(pullRpc), ...(rhRpc ? [pullRh()] : [])]);
@@ -170,5 +203,5 @@ export async function GET(req: Request) {
   const ids = [...SOURCES.map((s) => s.chainId), ...viaRpc.map((d) => d.id), ...(rhRpc ? [RH_SRC.chainId] : [])];
   const failed = res.map((r, i) => (r.status === "rejected" ? ids[i] : null)).filter(Boolean);
   res.forEach((r, i) => r.status === "rejected" && console.error(`activity: chain ${ids[i]} failed:`, String(r.reason).slice(0, 300)));
-  return Response.json({ items, failed }, { headers: { "cache-control": "public, max-age=10" } });
+  return { items, failed };
 }

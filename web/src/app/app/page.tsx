@@ -6,6 +6,8 @@ import { readContract, writeContract } from "wagmi/actions";
 import { Faucets, NeedWallet, PageHead } from "@/components/app-shell";
 import { DepositModal } from "@/components/deposit-modal";
 import { CHAINS } from "@/components/chains";
+import { ChainMark, RecentBridges, RoutePreview } from "@/components/bridge-ui";
+import { DESTS, LIVE } from "@/lib/dests";
 type Dir = "out" | "home";
 import { StockLogo } from "@/components/stock-logo";
 import { showTx } from "@/components/tx-popup";
@@ -144,51 +146,54 @@ export default function Deposit() {
 
   return (
     <>
-      <PageHead k={`Deposit · one click · ${NET}`} title="Send a stock token across." sub={`Lock a Robinhood stock token on ${RH_NAME} and receive its vault receipt on the chain you pick. Flip the direction to send it home. ${IS_MAIN ? "Live contracts, official stock tokens. Start small." : "Live contracts, test assets."}`} />
+      <PageHead k={`Bridge · one click · ${NET}`} title="Bridge a stock token into a vault." sub={`Lock a Robinhood stock token on ${RH_NAME} and receive a 1:1 Blink vault receipt (bv${R}) on the chain you pick. Flip the direction to bridge it home. ${IS_MAIN ? "Live contracts, official stock tokens. Start small." : "Live contracts, test assets."}`} />
 
       <div className="max-w-3xl">
-        {out ? sideRH : sideDest}
-        <div className="relative my-2 flex items-center">
-          <span className="h-px flex-1 bg-rule" />
-          <button
-            onClick={() => { setDir(out ? "home" : "out"); setSent(null); setHErr(null); }}
-            className="mx-4 flex h-12 w-12 items-center justify-center rounded-full border border-rule-strong text-cream-hi hover:border-copper hover:text-copper"
-            aria-label={out ? "Flip: send home to Robinhood Chain" : "Flip: lock and send out"}
-            title={out ? "Flip direction: send home" : "Flip direction: lock and send"}
-          >
-            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden><path d="M8 4v15M8 19l-4-4M8 19l4-4M16 20V5M16 5l-4 4M16 5l4 4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
-          </button>
-          <span className="h-px flex-1 bg-rule" />
-        </div>
-        {out ? sideDest : sideRH}
+        <>
+          {out ? sideRH : sideDest}
+          <div className="relative my-2 flex items-center">
+            <span className="h-px flex-1 bg-rule" />
+            <button
+              onClick={() => { setDir(out ? "home" : "out"); setSent(null); setHErr(null); }}
+              className="mx-4 flex h-12 w-12 items-center justify-center rounded-full border border-rule-strong text-cream-hi hover:border-copper hover:text-copper"
+              aria-label={out ? "Flip: bridge home to Robinhood Chain" : "Flip: bridge out to a vault"}
+              title={out ? "Flip direction: bridge home" : "Flip direction: bridge out"}
+            >
+              <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden><path d="M8 4v15M8 19l-4-4M8 19l4-4M16 20V5M16 5l-4 4M16 5l4 4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+            </button>
+            <span className="h-px flex-1 bg-rule" />
+          </div>
+          {out ? sideDest : sideRH}
 
-        <dl className="mt-8 grid grid-cols-2 gap-x-8 gap-y-2 border-t border-rule pt-5 font-mono text-xs sm:grid-cols-4">
-          {[
-            ["Rate", `1 ${t} = 1 bv${R} unit`],
-            ["CCIP fee", fee === undefined ? "—" : `${Number(formatUnits(fee, 18)).toLocaleString("en-US", { maximumFractionDigits: 6 })} ${feeUnit}`],
-            ["Arrives", ETA],
-            ["Signatures", out ? ((s.tslaAllowance ?? BigInt(0)) >= wei && wei > BigInt(0) ? "1" : "2 · first approve") : "2–3 · vault, approve, send"],
-          ].map(([a, b]) => (
-            <div key={a}><dt className="uppercase tracking-[0.16em] text-moss">{a}</dt><dd className="mt-1 text-cream-hi">{b}</dd></div>
-          ))}
-        </dl>
+          <dl className="mt-8 grid grid-cols-2 gap-x-8 gap-y-2 border-t border-rule pt-5 font-mono text-xs sm:grid-cols-4">
+            {[
+              ["Rate", `1 ${t} = 1 bv${R} unit`],
+              ["Receipt", `bv${R} on ${dest.label}`],
+              ["Signatures", out ? ((s.tslaAllowance ?? BigInt(0)) >= wei && wei > BigInt(0) ? "1" : "2 · first approve") : "2–3 · vault, approve, send"],
+            ].map(([a, b]) => (
+              <div key={a}><dt className="uppercase tracking-[0.16em] text-moss">{a}</dt><dd className="mt-1 text-cream-hi">{b}</dd></div>
+            ))}
+          </dl>
 
-        <div className="mt-8">
-          {!s.address ? <NeedWallet /> : out ? (
-            <button disabled={!!err} onClick={() => { setRun((r) => r + 1); setOpen(true); }} className="w-full bg-cream py-5 text-base font-medium text-forest hover:bg-copper disabled:cursor-not-allowed disabled:bg-rule disabled:text-moss">{err ?? `Lock ${amt} ${t} · send to ${dest.name}`}</button>
-          ) : (
-            <button disabled={!!err || !!busy} onClick={sendHome} className="w-full bg-cream py-5 text-base font-medium text-forest hover:bg-copper disabled:cursor-not-allowed disabled:bg-rule disabled:text-moss">{busy ? `${busy} · check wallet` : err ?? `Send ${amt} bv${R} home to ${RH_NAME}`}</button>
-          )}
-          {!out && (s.collateral ?? BigInt(0)) > BigInt(0) && <p className="mt-3 text-xs text-moss">{fmt(sharesToAssets(s.collateral), 18)} bv{R} is posted as collateral. Withdraw it on <a href="/app/borrow" className="link-u text-cream-hi">Borrow</a> first to send it home.</p>}
-          {hErr && <div className="mt-4 break-words border border-rust/50 px-4 py-3 font-mono text-xs text-rust">{hErr}</div>}
-          {sent && (
-            <p className="mt-4 text-sm text-sage">
-              Sent. {t} is released on {RH_NAME} when CCIP delivers ({ETA}).{" "}
-              <a href={txUrl(D, sent.hash)} target="_blank" rel="noreferrer" className="link-u text-copper">tx ↗</a>
-              {sent.msg && <> · <a href={ccipUrl(sent.msg)} target="_blank" rel="noreferrer" className="link-u text-copper">CCIP ↗</a></>}
-            </p>
-          )}
-        </div>
+          <RoutePreview out={out} dest={dest} amt={amt} fee={fee} feeUnit={feeUnit} eta={ETA} live={live} />
+
+          <div className="mt-6">
+            {!s.address ? <NeedWallet /> : out ? (
+              <button disabled={!!err} onClick={() => { setRun((r) => r + 1); setOpen(true); }} className="w-full bg-cream py-5 text-base font-medium text-forest hover:bg-copper disabled:cursor-not-allowed disabled:bg-rule disabled:text-moss">{err ?? `Bridge ${amt} ${t} to ${dest.name}`}</button>
+            ) : (
+              <button disabled={!!err || !!busy} onClick={sendHome} className="w-full bg-cream py-5 text-base font-medium text-forest hover:bg-copper disabled:cursor-not-allowed disabled:bg-rule disabled:text-moss">{busy ? `${busy} · check wallet` : err ?? `Bridge ${amt} bv${R} home to ${RH_NAME}`}</button>
+            )}
+            {!out && (s.collateral ?? BigInt(0)) > BigInt(0) && <p className="mt-3 text-xs text-moss">{fmt(sharesToAssets(s.collateral), 18)} bv{R} is posted as collateral. Withdraw it on <a href="/app/borrow" className="link-u text-cream-hi">Borrow</a> first to send it home.</p>}
+            {hErr && <div className="mt-4 break-words border border-rust/50 px-4 py-3 font-mono text-xs text-rust">{hErr}</div>}
+            {sent && (
+              <p className="mt-4 text-sm text-sage">
+                Sent. {t} is released on {RH_NAME} when CCIP delivers ({ETA}).{" "}
+                <a href={txUrl(D, sent.hash)} target="_blank" rel="noreferrer" className="link-u text-copper">tx ↗</a>
+                {sent.msg && <> · <a href={ccipUrl(sent.msg)} target="_blank" rel="noreferrer" className="link-u text-copper">CCIP ↗</a></>}
+              </p>
+            )}
+          </div>
+        </>
 
         {!T.official && (
           <div id="tant" className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-rule pt-4 text-xs text-sage">
@@ -197,6 +202,7 @@ export default function Deposit() {
             {dripErr && dripErr !== "COOLDOWN" && <span className="w-full font-mono text-rust">{dripErr}</span>}
           </div>
         )}
+        <RecentBridges user={s.address} />
         <div className="mt-8"><Faucets /></div>
       </div>
       {s.address && <DepositModal key={run} open={open} onClose={close} amt={amt} address={s.address} allowance={s.tslaAllowance} onDone={s.refetch} dest={dest} />}
@@ -287,18 +293,31 @@ function TokenPick({ ticker, label, sub, destKey, destName }: { ticker: string; 
 
 function ChainPick({ value, onChange }: { value: string; onChange: (n: string) => void }) {
   const { open, setOpen, ref } = usePop();
+  const count = (name: string) => {
+    const d = DESTS.find((x) => x.name === name);
+    return d && LIVE.includes(d) ? assetsOn(d.key).length : 0;
+  };
   return (
     <div ref={ref} className="relative inline-block">
-      <button onClick={() => setOpen(!open)} aria-haspopup="listbox" aria-expanded={open} className="text-cream-hi hover:text-copper">{value} <span className="text-base text-moss">▾</span></button>
+      <button onClick={() => setOpen(!open)} aria-haspopup="listbox" aria-expanded={open} className="inline-flex items-center gap-2 text-cream-hi hover:text-copper"><ChainMark name={value} size={20} />{value} <span className="text-base text-moss">▾</span></button>
       {open && (
-        <ul role="listbox" className="absolute left-0 top-full z-40 mt-3 w-[240px] border border-rule-strong bg-forest font-sans text-sm">
-          {CHAINS.map((c) => (
-            <li key={c.name}>
-              <button role="option" aria-selected={c.name === value} onClick={() => { onChange(c.name); setOpen(false); }} className={`flex w-full items-center justify-between px-4 py-2.5 text-left hover:bg-forest-2 ${c.name === value ? "text-copper" : "text-cream-hi"}`}>
-                {c.name}<span className={`font-mono text-[9px] uppercase tracking-widest ${c.status === "Live" ? "text-copper" : "text-moss"}`}>{c.status === "Live" ? "Live" : "Soon"}</span>
-              </button>
-            </li>
-          ))}
+        <ul role="listbox" aria-label="Destination chain" className="absolute left-0 top-full z-40 mt-3 grid w-[min(456px,calc(100vw-3rem))] grid-cols-2 gap-px border border-rule-strong bg-rule font-sans text-sm sm:grid-cols-3">
+          {CHAINS.map((c) => {
+            const isLive = c.status === "Live";
+            const n = count(c.name);
+            const tag = isLive ? "Live" : "Soon";
+            return (
+              <li key={c.name} className="bg-forest">
+                <button role="option" aria-selected={c.name === value} onClick={() => { onChange(c.name); setOpen(false); }} className={`flex w-full items-start gap-2.5 px-3 py-3 text-left hover:bg-forest-2 ${c.name === value ? "text-copper" : "text-cream-hi"}`}>
+                  <ChainMark name={c.name} size={24} dim={!isLive} />
+                  <span className="min-w-0">
+                    <span className="block truncate leading-tight">{c.name}</span>
+                    <span className="mt-1 block font-mono text-[9px] uppercase tracking-widest"><span className={isLive ? "text-copper" : "text-moss"}>{tag}</span>{isLive && <span className="text-moss"> · {n} {n === 1 ? "token" : "tokens"}</span>}</span>
+                  </span>
+                </button>
+              </li>
+            );
+          })}
         </ul>
       )}
     </div>
