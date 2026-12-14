@@ -257,6 +257,7 @@ function Contracts() {
           <p className="max-w-sm text-sage">Two on Robinhood Chain, five on each destination chain. Receipt, vault and credit market repeat for every ticker. Mainnet waits for audits and legal review.</p>
         </div>
         <ContractsList />
+        <a href="/proof" className="mt-8 inline-flex items-center gap-2 border-b border-copper pb-1 text-sm text-cream-hi hover:text-copper">Full deployment proof →</a>
       </div>
     </section>
   );
@@ -265,7 +266,7 @@ function Contracts() {
 function Footer() {
   const cols = [
     { h: "Product", l: ["Launch app", "Portfolio", "Borrow", "Reserves"] },
-    { h: "Protocol", l: ["Docs", "Contracts", "Risk parameters", "Audits"] },
+    { h: "Protocol", l: ["Docs", "Contracts", "Deployment proof", "Risk parameters", "Audits"] },
     { h: "Community", l: ["X", "GitHub", "Discord"] },
     { h: "Legal", l: ["Terms", "Privacy", "Risk disclosure"] },
   ];
@@ -292,7 +293,7 @@ function Footer() {
                   {x === "X" ? (
                     <a href={X_URL} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 hover:text-copper"><XIcon className="h-3.5 w-3.5" /> X ↗</a>
                   ) : (
-                    <a href={x === "Contracts" ? "#contracts" : "#"} className="hover:text-copper">{x}</a>
+                    <a href={x === "Contracts" ? "#contracts" : x === "Deployment proof" ? "/proof" : x === "Docs" ? "/docs" : "#"} className="hover:text-copper">{x}</a>
                   )}
                 </li>
               ))}</ul>
