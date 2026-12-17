@@ -4,9 +4,9 @@
 
 # Blink Protocol
 
-**Put an official Robinhood Chain stock token to work on another chain, in one signature.**
+**Bridge official Robinhood stock tokens into multichain vaults, in one signature.**
 
-[X](https://x.com/blinkprotocoll) · [Contracts](#mainnet-contracts) · [Quickstart](#quickstart)
+[Website](https://blinkprotocol.tech) · [Deployment proof](https://blinkprotocol.tech/proof) · [X](https://x.com/blinkprotocoll) · [Contracts](#mainnet-contracts) · [Quickstart](#quickstart)
 
 ![License: MIT](https://img.shields.io/badge/license-MIT-e9e6da?style=flat-square)
 ![Solidity 0.8.24](https://img.shields.io/badge/solidity-0.8.24-f08030?style=flat-square)
@@ -150,7 +150,7 @@ docs/              contract address lists
 
 ## Security
 
-Please report vulnerabilities privately, see [SECURITY.md](SECURITY.md).
+Please report vulnerabilities privately, see [SECURITY.md](SECURITY.md). Internal review (Slither + manual): [docs/security-review-2026-12.md](docs/security-review-2026-12.md).
 
 ## License
 
