@@ -2,11 +2,17 @@ import type { Metadata } from "next";
 import { cacheLife } from "next/cache";
 import { SiteFooter, SiteNav } from "@/components/site-chrome";
 import { RoadmapView } from "@/components/roadmap/roadmap-view";
-import { FEED_PATH } from "@/lib/roadmap";
+import { FEED_PATH, SITE_URL } from "@/lib/roadmap";
+
+const TITLE = "Roadmap · Blink";
+const DESCRIPTION = "What Blink plans to ship through March 2027, and what has shipped.";
 
 export const metadata: Metadata = {
-  title: "Roadmap · Blink Protocol",
-  description: "What Blink has shipped, dated from the commit history, and what comes next. Dates are targets, not promises.",
+  metadataBase: new URL(SITE_URL),
+  title: TITLE,
+  description: DESCRIPTION,
+  openGraph: { title: TITLE, description: DESCRIPTION, url: "/roadmap", siteName: "Blink Protocol", type: "website" },
+  twitter: { card: "summary_large_image", title: TITLE, description: DESCRIPTION },
   alternates: { types: { "application/rss+xml": [{ url: FEED_PATH, title: "Blink Protocol roadmap" }] } },
 };
 
