@@ -6,7 +6,7 @@
 
 **Bridge official Robinhood stock tokens into multichain vaults, in one signature.**
 
-[Website](https://blinkprotocol.tech) · [Deployment proof](https://blinkprotocol.tech/proof) · [X](https://x.com/blinkprotocoll) · [Contracts](#mainnet-contracts) · [Quickstart](#quickstart)
+[Website](https://blinkprotocol.tech) · [Deployment proof](https://blinkprotocol.tech/proof) · [Roadmap](ROADMAP.md) · [X](https://x.com/blinkprotocoll) · [Contracts](#mainnet-contracts) · [Quickstart](#quickstart)
 
 ![License: MIT](https://img.shields.io/badge/license-MIT-e9e6da?style=flat-square)
 ![Solidity 0.8.24](https://img.shields.io/badge/solidity-0.8.24-f08030?style=flat-square)
@@ -147,6 +147,10 @@ contracts/
 web/               Next.js site and app
 docs/              contract address lists
 ```
+
+## Roadmap
+
+Launch is done; more routes are in progress, then credit and hardening. Full list with status per item: [ROADMAP.md](ROADMAP.md) (also at [blinkprotocol.tech/roadmap](https://blinkprotocol.tech/roadmap)).
 
 ## Security
 
