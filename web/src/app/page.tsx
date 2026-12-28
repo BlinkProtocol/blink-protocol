@@ -7,8 +7,7 @@ import { Stations } from "@/components/landing/stations";
 import { Coins, Network } from "@/components/landing/worlds";
 import { BalanceScale, CapGate, ContractStack } from "@/components/landing/instruments";
 import { CENSUS } from "@/components/landing/census";
-import { Roadmap } from "@/components/roadmap/route";
-import { ROADMAP_COUNTS } from "@/components/roadmap/counts";
+import { RoadmapTeaser } from "@/components/roadmap/teaser";
 
 function Reserves() {
   return (
@@ -94,20 +93,6 @@ function IsNot() {
           <h3 className="font-serif text-3xl text-copper">What Blink is not</h3>
           <ul className="mt-6 space-y-4">{not.map((x) => <li key={x} className="border-t border-rule pt-4 text-sage hover:text-copper hover:line-through decoration-copper/60">{x}</li>)}</ul>
         </div>
-      </div>
-    </section>
-  );
-}
-
-function RoadmapTeaser() {
-  return (
-    <section id="roadmap" className="scroll-mt-16 border-b border-rule">
-      <div className="mx-auto max-w-[1440px] px-6 py-24 lg:px-20">
-        <div className="flex flex-wrap items-end justify-between gap-6">
-          <h2 className="font-serif text-4xl font-medium tracking-tight text-cream-hi sm:text-5xl">Where the route <span className="italic text-copper">goes next</span></h2>
-          <a href="/roadmap" className="inline-flex items-center gap-2 border-b border-copper pb-1 text-sm text-cream-hi hover:text-copper">Full roadmap &rarr;</a>
-        </div>
-        <div className="mt-14"><Roadmap counts={ROADMAP_COUNTS} compact /></div>
       </div>
     </section>
   );
