@@ -1,36 +1,31 @@
-// RSS 2.0 feed of the roadmap, built from lib/roadmap.data.ts. Static: prerendered at build time.
+// RSS 2.0 feed built from lib/roadmap.data.ts. Static: prerendered at build time.
+// Lists shipped entries only (each has a real UTC date). Future milestones are versions without dates, so they
+// stay on /roadmap; a feed item without a date would look new to readers on every fetch.
 import { FOOTNOTE } from "@/lib/roadmap.data";
-import { FEED_PATH, SITE_URL, SORTED, itemId } from "@/lib/roadmap";
+import { FEED_PATH, SHIPPED_NEWEST, SITE_URL, vLabel } from "@/lib/roadmap";
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const rfc822 = (d: string) => new Date(`${d}T00:00:00Z`).toUTCString();
 
 export async function GET() {
-  const items = [...SORTED].reverse();
-  const shipped = items.filter((i) => i.status === "shipped");
-  const last = shipped[0]?.date ?? items[0]?.date ?? "2026-12-08";
-  const body = items
-    .map((it) => {
-      const link = `${SITE_URL}/roadmap${it.status === "shipped" ? "?tab=changelog" : ""}#${itemId(it)}`;
-      const label = it.status === "shipped" ? "Shipped" : "Planned";
-      return `    <item>
-      <title>${esc(`${label}: ${it.title}`)}</title>
-      <link>${esc(link)}</link>
-      <guid isPermaLink="false">blink-roadmap-${itemId(it)}</guid>
-      <pubDate>${rfc822(it.date)}</pubDate>
+  const last = SHIPPED_NEWEST[0]?.shippedAt ?? "2026-12-08";
+  const body = SHIPPED_NEWEST.map((it) => `    <item>
+      <title>${esc(`Shipped: ${it.title}`)}</title>
+      <link>${esc(`${SITE_URL}/roadmap?tab=changelog#${it.id}`)}</link>
+      <guid isPermaLink="false">blink-roadmap-${it.id}</guid>
+      <pubDate>${rfc822(it.shippedAt!)}</pubDate>
       <category>${esc(it.product)}</category>
-      <category>${label}</category>
-      <description>${esc(it.status === "planned" ? `${it.body} Target date. ${FOOTNOTE}` : it.body)}</description>
-    </item>`;
-    })
-    .join("\n");
+      <category>${vLabel(it.version)}</category>
+      <category>Shipped</category>
+      <description>${esc(it.body)}</description>
+    </item>`).join("\n");
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
   <channel>
-    <title>Blink Protocol roadmap</title>
-    <link>${SITE_URL}/roadmap</link>
+    <title>Blink Protocol changelog</title>
+    <link>${SITE_URL}/roadmap?tab=changelog</link>
     <atom:link href="${SITE_URL}${FEED_PATH}" rel="self" type="application/rss+xml" />
-    <description>What Blink has shipped and what comes next. ${esc(FOOTNOTE)}</description>
+    <description>What Blink has shipped. The version roadmap (V1 to V7) is at ${SITE_URL}/roadmap. ${esc(FOOTNOTE)}</description>
     <language>en</language>
     <lastBuildDate>${rfc822(last)}</lastBuildDate>
 ${body}
